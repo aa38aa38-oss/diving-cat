@@ -50,3 +50,7 @@ button:focus-visible{outline:3px solid #ffd23c;outline-offset:2px}
 .port #menu,.port .dim{justify-content:center}.port #menu{top:calc(var(--sb) + 0px);justify-content:flex-start;padding-top:18px;gap:12px}
 @media (max-height:360px){.ov{gap:5px}.keys{font-size:12px}.big{font-size:19px}}
 .touch .keys{display:none}
+#load{position:absolute;inset:0;z-index:50;background:#061626;color:#dff4f4;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center}#load div{width:min(240px,60%);height:10px;border:2px solid #dff4f4}#lbar{display:block;height:100%;background:#ffd23c;transform:scaleX(0);transform-origin:0 0}
+.go{display:flex;gap:10px;align-items:center;justify-content:center}
+#talk.card{left:0;right:0;bottom:0;border:0;border-top:3px solid #ffd23c;background:linear-gradient(#06101cd9,#06101cf5);padding:10px max(5%,var(--safe-r,0px)) max(12px,var(--safe-b,0px)) max(5%,var(--safe-l,0px));min-height:25cqh;box-sizing:border-box}
+#talk.card #face{display:none}#talk.card b{display:inline-block;background:#c8262a;color:#fff;padding:.05em .7em}#talk.card p{font-weight:700;font-size:1.08em}

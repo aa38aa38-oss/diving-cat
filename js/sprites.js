@@ -87,15 +87,15 @@ class Pix {
 }
 function tinted(s, col, alpha = 1) {
   const k = 't' + col + alpha; if (s[k]) return s[k];
-  const c = document.createElement('canvas'); c.width = s.w; c.height = s.h; const g = c.getContext('2d');
-  g.drawImage(s.c, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = alpha; g.fillStyle = col; g.fillRect(0, 0, s.w, s.h);
+  const c = document.createElement('canvas'); c.width = s.c.width; c.height = s.c.height; const g = c.getContext('2d');
+  g.drawImage(s.c, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = alpha; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height);
   return s[k] = { c, w: s.w, h: s.h, ax: s.ax, ay: s.ay };
 }
 // 畫圖：flip 左右翻、rot 旋轉、fy 上下翻
 function spr(g, s, x, y, flip, rot = 0, fy = 1, sc = 1) {
   if (!s) return; x = Math.round(x); y = Math.round(y);
-  if (!flip && !rot && fy === 1 && sc === 1) { g.drawImage(s.c, x - s.ax, y - s.ay); return; }
-  g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.scale((flip ? -1 : 1) * sc, fy * sc); g.drawImage(s.c, -s.ax, -s.ay); g.restore();
+  if (!flip && !rot && fy === 1 && sc === 1) { g.drawImage(s.c, x - s.ax, y - s.ay, s.w, s.h); return; }
+  g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.scale((flip ? -1 : 1) * sc, fy * sc); g.drawImage(s.c, -s.ax, -s.ay, s.w, s.h); g.restore();
 }
 
 /* ───────── 色盤 ───────── */

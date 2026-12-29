@@ -15,3 +15,7 @@
 手機會自動顯示搖桿和按鍵。
 
 音效使用 [ZzFX](https://github.com/KilledByAPixel/ZzFX)（MIT 授權，見 `vendor/zzfx-LICENSE.txt`）。
+
+## 美術
+
+`art/` 裡的角色、珊瑚海背景、道具和劇情圖卡由 Google Gemini 生成，再去背、切格、縮成遊戲尺寸；`js/art.js` 負責載入。圖檔若缺少，遊戲會自動改用程式畫的圖。
