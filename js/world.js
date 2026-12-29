@@ -51,7 +51,7 @@ function buildGround() {
   for (let c = 0; c * CW < LEVEL + 600; c++) {
     const cv = mkC(CW, GH), g = cv.getContext('2d'), im = g.createImageData(CW, GH), d = new Uint32Array(im.data.buffer);
     for (let i = 0; i < CW; i++) { const x = c * CW + i, y0 = gy(x), wall = gy(x - 4) > y0 + 8 || gy(x + 4) > y0 + 8; for (let y = y0; y < GH; y++) { const dd = y - y0, s = secOf(x + (vnoise(x / 9, y / 9) - .5) * 60), P = GR[s]; let v; if (dd === 0) v = 6; else if (dd < 3) v = 5; else if (dd < 5 + vnoise(x / 6, 3) * 5) v = 4; else { const a = vnoise(x / 13, y / 8), b = vnoise(x / 4 + 40, y / 4); v = 3.3 - dd / 34 + (a - .5) * 2.4 + (b - .5) * 1 + BAYER[(y & 3) * 4 + (x & 3)] * .5; if (s === 1 && dd < 26) { v = dd < 12 ? 3 : 2.2; if (dd % 12 === 0 || (x + (dd / 12 | 0) * 14) % 28 === 0) v = 1; else v += (b - .5) * 1.1; } if (s === 2 && dd < 16) { v = 4; if (dd === 15 || x % 22 === 0) v = 1; else if (x % 22 === 1 || dd === 5) v = 5; else v += (b - .5) * .9; } } if (wall && dd > 2) v += .8; d[y * CW + i] = P[Math.max(0, Math.min(6, v | 0))]; } }
-    g.putImageData(im, 0, 0); const hi = mkC(CW * 2, GH * 2), G = hi.getContext('2d'); G.imageSmoothingEnabled = false; G.scale(2, 2); G.drawImage(cv, 0, 0); if (Art.ok && c * CW < 1670) reefGround(G, c * CW, CW); Wd.ground.push(hi);
+    g.putImageData(im, 0, 0); const hi = mkC(CW * 2, GH * 2), G = hi.getContext('2d'); G.imageSmoothingEnabled = false; G.scale(2, 2); G.drawImage(cv, 0, 0); if (Art.ok) reefGround(G, c * CW, CW); Wd.ground.push(hi);
   }
   const put = (s, x, y) => { for (let c = Math.floor((x - s.ax) / CW); c <= Math.floor((x - s.ax + s.w) / CW); c++) if (Wd.ground[c]) Wd.ground[c].getContext('2d').drawImage(s.c, Math.round(x - s.ax - c * CW), Math.round(y - s.ay), s.w, s.h); };
   const sz = (s, k) => ({ c: s.c, w: s.w * k, h: s.h * k, ax: s.ax * k, ay: s.ay * k });
@@ -67,12 +67,14 @@ function buildGround() {
   const lant = P(40, 60, 20, 56, p => { p.poly([-10, 0, -7, -5, 7, -5, 10, 0], R.ship).rect(-3, -26, 6, 22, R.ship).rect(-9, -30, 18, 4, R.ship).rect(-7, -42, 14, 12, ['#fff0a0', '#ffb848', '#e87818']).rect(-1, -42, 2, 12, '#50606c').poly([-14, -42, 14, -42, 6, -50, -6, -50], R.ship).ell(0, -52, 2.6, 2.6, R.gold); });
   const gate = P(170, 170, 85, 166, p => { p.dith = .5; for (const x of [-56, 56]) { p.limb(x, 0, x, -118, 8, 7, R.red); p.rect(x - 11, -8, 22, 8, R.ship); for (let y = 12; y < 110; y += 16) p.curve([x - 7, -y, x, -y - 6, x + 7, -y - 9], '#f6cf4e', 2); } p.rect(-70, -112, 140, 9, R.red).poly([-82, -126, -74, -118, 74, -118, 82, -126, 60, -138, -60, -138], R.gold).poly([-82, -126, -84, -138, -68, -128], R.gold).poly([82, -126, 84, -138, 68, -128], R.gold).rect(-22, -118, 44, 16, '#10203a').rect(-20, -116, 40, 12, '#1e80b4'); p.curve([-14, -110, -8, -113, 0, -108, 8, -113, 14, -109], '#fff3a6', 2); });
   const wreck = P(330, 130, 165, 124, p => { p.dith = .5; p.poly([-150, -58, -120, 0, 120, 0, 158, -76, 130, -66, -60, -56], R.wood); p.dith = 0; for (let y = 8; y < 60; y += 9) p.line(-122 - y * .4, -y, 124 + y * .4, -y - y * .1, R.wood[1]); p.limb(-30, -56, -22, -118, 3.4, 2.4, R.wood).limb(-54, -96, 14, -102, 1.6, 1.4, R.wood).limb(60, -62, 70, -104, 3, 2, R.wood); p.poly([-52, -95, 12, -101, 4, -70, -12, -78, -30, -66, -44, -74], ['#d8d4c0', '#a8a898', '#7c8480']); for (let i = 0; i < 6; i++) p.ell(-90 + i * 34, -34, 5, 5, '#1c1018'); p.poly([-20, 0, -12, -26, 4, -18, 16, -30, 26, 0], '#1c1018'); for (let i = 0; i < 26; i++) { const x = -140 + r() * 280, y = -50 + r() * 20; if (this_op(p, x, y)) p.line(x, y, x, y + 4 + r() * 12, '#358048', 2); } });
-  put(gate, 5560, gy(5560) + 1); put(wreck, 3560, 200);
-  put(bus, 1872, 199); [1700, 2140, 2480, 2760, 3090].forEach(x => put(lamp, x, gy(x) + 1)); [1760, 2330, 2920].forEach(x => put(sign, x, gy(x) + 1)); [2150, 3040, 3250].forEach(x => put(taxi, x, gy(x) + 2)); [2010, 2700, 3190].forEach(x => put(vend, x, gy(x) + 1));
-  [3900, 4180, 4360, 4640, 4720, 4870, 5060, 5300, 5480, 5650, 6080].forEach(x => put(lant, x, gy(x) + 1)); for (let x = 3950; x < 6250; x += 70 + r() * 90) if (gy(x) < 250 && gy(x + 14) < 250 && gy(x - 14) < 250) put(coral(r() * 3 | 0, CC[[0, 2][r() * 2 | 0]]), x, gy(x) + 2);
+  const A = Art.ok, NG = (s, a) => A ? a : s; // 有新圖就換新圖
+  put(NG(gate, S.gate), 5560, gy(5560) + 1); put(NG(wreck, S.wreck), 3560, 200);
+  put(NG(bus, S.bus), 1872, 199); [1700, 2140, 2480, 2760, 3090].forEach(x => put(NG(lamp, S.lamp), x, gy(x) + 1)); if (!A) [1760, 2330, 2920].forEach(x => put(sign, x, gy(x) + 1)); [2150, 3040, 3250].forEach(x => put(NG(taxi, S.taxi), x, gy(x) + 2)); [2010, 2700, 3190].forEach(x => put(NG(vend, S.vend), x, gy(x) + 1));
+  [3900, 4180, 4360, 4640, 4720, 4870, 5060, 5300, 5480, 5650, 6080].forEach(x => put(NG(lant, S.lant), x, gy(x) + 1)); for (let x = 3950; x < 6250; x += 70 + r() * 90) if (gy(x) < 250 && gy(x + 14) < 250 && gy(x - 14) < 250) put(A ? sz(tinted(S.pcor, '#38206a', .3), .6 + r() * .5) : coral(r() * 3 | 0, CC[[0, 2][r() * 2 | 0]]), x, gy(x) + 2);
   for (const q of PLATS) {
     if (q.t === 'bus' || q.t === 'base' && Art.ok) continue; const w = q.w;
     if (q.t === 'coral' && Art.ok) { const k = (w + 14) / S.ledge.w, s = sz(S.ledge, k), g0 = gy(q.x + w / 2), top = q.y - 5 * k; if (g0 < top + s.h + 24) s.h = g0 + 3 - top; else put(sz(S.ledge, (g0 + 6 - top - s.h * .86) / S.ledge.h), q.x + w / 2, g0 + 3); s.ay = 0; put(s, q.x + w / 2, top); continue; }
+    if (A && q.t !== 'coral') { const s0 = q.t === 'jade' ? S.jade : q.t === 'deck' ? tinted(S.slab, '#7a4418', .5) : S.slab, k = (w + 12) / s0.w, s = sz(s0, k); s.ay = q.t === 'jade' ? 5 * k : 4 * k; put(s, q.x + w / 2, q.y); continue; }
     put(P(w + 12, 44, 6, 6, p => {
       p.dith = .5;
       if (q.t === 'coral' || q.t === 'base') { p.poly([0, 0, w, 0, w - 6, 8, w * .7, 14, w * .5, 24, w * .32, 13, 5, 8], CC[0]).rect(0, 0, w, 3, CC[0][4]); for (let i = 0; i < 9; i++) p.ell(5 + r() * (w - 10), 5 + r() * 4, 1.6, 1.6, CC[0][1]); }
@@ -83,15 +85,18 @@ function buildGround() {
   }
   for (let x = 14; x < LEVEL; x += 26 + r() * 70) { const s = secOf(x); if (gy(x) < 250 && r() < [.8, .5, .35][s]) Wd.kelp.push({ x, h: 14 + r() * [34, 30, 24][s], p: r() * 6, c: [['#1e6a48', '#37a066'], ['#1c5a48', '#2e8060'], ['#6a2a7a', '#b050b0']][s], w: r() < .5 ? 3 : 2 }); }
 }
-/* 珊瑚海的地面：沿著地形把岩層圖一欄一欄貼上去，右端用雜訊接到城市 */
+/* 地面：沿著地形把岩層圖一欄一欄貼上去，段落交界用雜訊接起來 */
 function reefGround(g, x0, n) {
-  const t = Art.im.ground, W = t.width / 2, H = t.height / 2;
-  for (let i = 0; i < n; i++) { const x = x0 + i, y = gy(x); if (x > 1670) break; const sx = x % W * 2; if (x < 1610) { g.fillStyle = '#2b1a14'; g.fillRect(i, y + H - 2, 1, GH); g.drawImage(t, sx, 0, 2, H * 2, i, y, 1, H); } else for (let d = 0; d < H && y + d < GH; d += 3) if (secOf(x + (vnoise(x / 9, d / 9) - .5) * 60) === 0) g.drawImage(t, sx, d * 2, 2, 6, i, y + d, 1, 3); }
+  const TX = [Art.im.ground, Art.im.groundc, Art.im.groundp], BG = ['#2b1a14', '#161a20', '#150c2a'];
+  const col = (s, i, x, y, d, l) => { const t = TX[s], W = t.width / 2, H = t.height / 2; let q = x % (s ? W * 2 : W); if (q >= W) q = W * 2 - 1 - q; if (d < H) g.drawImage(t, q * 2, d * 2, 2, Math.min(l, H - d) * 2, i, y + d, 1, Math.min(l, H - d)); if (d + l > H) { g.fillStyle = BG[s]; g.fillRect(i, y + Math.max(d, H), 1, d + l - Math.max(d, H)); } };
+  for (let i = 0; i < n; i++) { const x = x0 + i, y = gy(x), D = GH - y; if (D <= 0) continue; if (Math.abs(x - 1640) > 30 && Math.abs(x - 3860) > 30) col(secOf(x), i, x, y, 0, D); else for (let d = 0; d < D; d += 3) col(secOf(x + (vnoise(x / 9, d / 9) - .5) * 60), i, x, y, d, 3); }
+  g.fillStyle = '#0006'; for (let i = 0; i < n; i++) { const x = x0 + i, y = gy(x); if (y < GH && (gy(x - 3) > y + 8 || gy(x + 3) > y + 8)) g.fillRect(i, y + 3, 1, GH); } // 坑洞邊緣壓暗
 }
-/* 珊瑚海的中景剪影 */
+/* 中景剪影：珊瑚、街燈和計程車、石燈籠和珊瑚 */
 function buildReef() {
-  if (!Art.ok) return; const r = rng(23), c = mkC((1640 * .5 + 600) * 2, VH * 2), g = c.getContext('2d'); g.scale(2, 2);
-  for (let x = 10; x < c.width / 2; x += 60 + r() * 80) { const s = tinted(r() < .3 ? S.kelp : S.reef[r() * 3 | 0], '#1d7390', .62), k = .9 + r() * .7; g.drawImage(s.c, x, 206 - s.h * k, s.w * k, s.h * k); }
+  if (!Art.ok) return; const r = rng(23), c = mkC((LEVEL * .5 + 600) * 2, VH * 2), g = c.getContext('2d'); g.scale(2, 2);
+  const SET = [[S.reef[0], S.reef[1], S.reef[2], S.kelp], [S.lamp, S.taxi, S.vend, S.kelp, S.lamp, S.reef[1]], [S.pcor, S.lant, S.pcor, S.reef[0], S.lant]], C = ['#1d7390', '#1b5468', '#3c2c80'], A = [.62, .72, .7];
+  for (let x = 10; x < c.width / 2; x += 60 + r() * 80) { const n = secOf(x * 2 + 200), s = tinted(SET[n][r() * SET[n].length | 0], C[n], A[n]), k = .9 + r() * .7; g.drawImage(s.c, x, 206 - s.h * k, s.w * k, s.h * k); }
   Wd.reef = c;
 }
 /* 敵人配置：[觸發 x, 種類, 選項] */

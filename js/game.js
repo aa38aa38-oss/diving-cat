@@ -12,7 +12,7 @@ const DIFF = [
 ];
 let dsel = clamp(+(localStorage.getItem('dc_diff') ?? 1), 0, 2);
 const WPN = { P: { n: '手槍', cd: 9, len: 17 }, H: { n: '重機槍', cd: 4, len: 25, am: 160 }, S: { n: '散彈槍', cd: 25, len: 23, am: 26 }, R: { n: '追蹤魚雷', cd: 21, len: 24, am: 26 }, L: { n: '電鰻雷射', cd: 2, len: 24, am: 220 } };
-let M = 'title', T = 0, P, K = {}, Kp = {}, cam, EN, BU, EB, GR_, IT, FX, PT, PO, TK, LK, BS, st, spawnI, lockI, shake = 0, stop = 0, flash = 0, flashC = '#fff', score = 0, D = DIFF[1], tipSeen = {}, going = 0, endT = 0, ambient = [];
+let M = 'title', T = 0, P, K = {}, Kp = {}, cam, EN, BU, EB, GR_, IT, FX, PT, PO, TK, LK, BS, st, spawnI, lockI, shake = 0, stop = 0, flash = 0, flashC = '#fff', score = 0, D = DIFF[1], tipSeen = {}, going = 0, endT = 0, ambient = [], FI = [], fishT = 0;
 
 /* ───────── 輸入：按鍵有緩衝，稍微早按也算 ───────── */
 const KEY = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyJ: 'fire', KeyZ: 'fire', KeyK: 'jump', KeyX: 'jump', Space: 'jump', KeyL: 'nade', KeyC: 'nade' };
@@ -51,7 +51,7 @@ function fit() {
 /* ───────── 訊息 ───────── */
 let popT; function pop(t) { const e = $('pop'); e.textContent = t; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
 function tip(k, desk, touch) { if (tipSeen[k]) return; tipSeen[k] = 1; const e = $('tip'); e.innerHTML = TOUCH ? touch || desk : desk; e.classList.add('on'); clearTimeout(popT); popT = setTimeout(() => e.classList.remove('on'), 4200); }
-let TALK = null; const FACE = { cat: ['潛水貓', () => S.catPort[1]], catX: ['潛水貓', () => S.catPort[2]], cat0: ['潛水貓', () => S.catPort[0]], dr: ['水龍王', () => S.drPort], drR: ['水龍王', () => S.drPortR], sci: ['科學家', () => S.pow.salute], herm: ['砲艦蟹', () => S.crab.atk], tv: ['緊急廣播', null], sm: ['小水龍', () => S.drSmall[0]] };
+let TALK = null; const FACE = { cat: ['潛水貓', () => S.catPort[1]], catX: ['潛水貓', () => S.catPort[2]], cat0: ['潛水貓', () => S.catPort[0]], dr: ['水龍王', () => S.drPort], drR: ['水龍王', () => S.drPortR], sci: ['科學家', () => S.pow.salute], herm: ['砲艦蟹', () => S.hFace || S.crab.atk], tv: ['緊急廣播', null], sm: ['小水龍', () => S.drSmall[0]] };
 function talk(lines, cb) { TALK = { lines, i: -1, cb, n: 0 }; K = {}; $('talk').hidden = false; $('talk').classList.toggle('up', M === 'play'); $('talk').classList.toggle('card', M === 'story' && !!Art.ok); $('tip').classList.remove('on'); $('hud').style.opacity = 0; talkNext(); }
 function talkNext() {
   const t = TALK; if (!t) return; if (t.i >= 0 && t.n < t.lines[t.i][1].length) { t.n = 999; $('said').textContent = t.lines[t.i][1]; return; }
@@ -61,9 +61,9 @@ function talkNext() {
 }
 /* ───────── 開局 ───────── */
 function reset() {
-  D = DIFF[dsel]; score = 0; cam = { x: 0, y: 0, min: 0, max: LEVEL - VW }; EN = []; BU = []; EB = []; GR_ = []; IT = []; FX = []; PT = []; PO = []; TK = null; LK = null; BS = null; spawnI = 0; lockI = 0; going = 0; shake = stop = flash = 0;
+  D = DIFF[dsel]; score = 0; cam = { x: 0, y: 0, min: 0, max: LEVEL - VW }; EN = []; BU = []; EB = []; GR_ = []; IT = []; FX = []; PT = []; PO = []; FI = []; fishT = 40; TK = null; LK = null; BS = null; spawnI = 0; lockI = 0; going = 0; shake = stop = flash = 0;
   st = { rk: D.rk, kills: 0, shots: 0, combo: 0, comboT: 0, bestC: 0, pows: 0, hurt: 0, deaths: 0, conts: 0, t: 0, pity: 0, scene: 0, fireT: 0 };
-  P = { x: TOUCH ? Math.min(165, VW * .37) : 60, y: -20, vx: 0, vy: 1, f: 1, ang: 0, w: 'P', am: 0, cd: 0, nd: 10, hp: D.hp, lives: D.lives, inv: 150, fuel: 48, gnd: 0, coy: 0, run: 0, cr: 0, claw: 0, rec: 0, dead: 0, tank: 0, jet: 0, sq: 0, mz: 0, drop: 0, beam: 0 };
+  P = { x: TOUCH ? Math.min(165, VW * .37) : 60, y: -20, vx: 0, vy: 1, f: 1, ang: 0, w: 'P', am: 0, cd: 0, nd: 10, hp: D.hp, lives: D.lives, inv: 150, fuel: 48, gnd: 0, coy: 0, run: 0, cr: 0, claw: 0, rec: 0, dead: 0, tank: 0, jet: 0, sq: 0, mz: 0, drop: 0, beam: 0, eat: 0, ate: 0 };
   ambient = Array.from({ length: 14 }, (_, i) => ({ x: rnd(VW), y: rnd(30, 170), v: rnd(.15, .6) * (i & 1 ? 1 : -1), k: i % 3, p: rnd(6) }));
 }
 function show(m) { M = m; $('menu').hidden = m !== 'title'; $('hud').hidden = !(m === 'play' || m === 'pause'); $('tools').hidden = m === 'title'; $('skip').hidden = m !== 'story'; $('pause').hidden = m !== 'play' && m !== 'pause'; if (m !== 'pause' && m !== 'cont' && m !== 'res') $('over').hidden = true; if (m !== 'play') { K = {}; } fit(); }
@@ -222,7 +222,7 @@ function drawE(e) {
   if (e.k === 'shrimp' || e.k === 'gunner' || e.k === 'elite') { const q = S[e.k], i = e.st === 'idle' ? (e.t >> 3) & 1 : (e.an | 0) & 3; const s = e.st === 'scare' ? q.scare : e.st === 'aim' ? (e.k === 'shrimp' ? q.aim : q.aim) : e.st === 'thr' ? (e.k === 'shrimp' ? q.thr : q.up) : q.walk[i]; spr(g, W(s), x + (e.st === 'scare' ? (e.t & 2) - 1 : 0), e.y - (e.st === 'idle' && (e.t >> 4) & 1 ? 2 : 0), fl); if (e.st === 'aim' && e.c < 14 && e.c & 2) { g.fillStyle = '#fff'; g.fillRect(x + e.f * 16 - 2, e.y - (e.k === 'shrimp' ? 27 : 17), 5, 1); g.fillRect(x + e.f * 16, e.y - (e.k === 'shrimp' ? 29 : 19), 1, 5); } }
   else if (e.k === 'crab') { const q = S.crab; spr(g, W(e.st === 'guard' ? q.guard[(e.an | 0) & 3] : e.st === 'atk' ? q.atk : q.walk[(e.an | 0) & 3]), x + (e.st === 'wind' ? (e.t & 2) - 1 : 0), e.y, fl); }
   else if (e.k === 'puff') spr(g, W(S.puff[e.st === 'swell' ? ((e.c >> 2) & 1) + 1 : 0]), x, e.y - 10, fl);
-  else if (e.k === 'jelly') { if (e.st === 'zap' || e.st === 'wind') { g.strokeStyle = e.st === 'zap' ? '#e8ffff' : '#ff9ae0'; g.globalAlpha = e.st === 'zap' ? 1 : .5; for (let k = 0; k < (e.st === 'zap' ? 3 : 1); k++) { g.beginPath(); for (let i = 0; i <= 14; i++) { const a = i / 14 * 6.283, r = 34 + (e.st === 'zap' ? rnd(-5, 5) : 0); g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, e.y - 15 + Math.sin(a) * r); } g.stroke(); } g.globalAlpha = 1; } spr(g, W(S.jelly[(e.t >> 3) & 3]), x, e.y - 14, fl); }
+  else if (e.k === 'jelly') { if (e.st === 'zap' || e.st === 'wind') { g.strokeStyle = e.st === 'zap' ? '#e8ffff' : '#ff9ae0'; g.globalAlpha = e.st === 'zap' ? 1 : .5; for (let k = 0; k < (e.st === 'zap' ? 3 : 1); k++) { g.beginPath(); for (let i = 0; i <= 14; i++) { const a = i / 14 * 6.283, r = 34 + (e.st === 'zap' ? rnd(-5, 5) : 0); g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, e.y - 15 + Math.sin(a) * r); } g.stroke(); } g.globalAlpha = 1; } spr(g, W(e.st === 'zap' && S.jellyZ || S.jelly[(e.t >> 3) & 3]), x, e.y - 14, fl); }
   else if (e.k === 'manta') spr(g, W(S.manta[(e.t >> 3) & 3]), x, e.y - 8, fl); else if (e.k === 'conch') spr(g, W(S.conch[e.rc > 0 ? 1 : 0]), x + (e.wind ? (e.t & 2) - 1 : 0), e.y, fl); else if (e.k === 'mine') spr(g, S.mine[(e.t >> 2) & 1], x, e.y - 7, 0); else spr(g, W(S[e.k]), x, e.y, 0);
 }
 /* ───────── 魔王：寄居蟹砲艦 ───────── */
@@ -243,7 +243,7 @@ function mkHermit() {
     if (P.x > b.x - 52 && P.y > b.y - 60) hurtP(1, -1), P.x = Math.min(P.x, b.x - 54);
     if (!IT.length && P.w === 'P' && b.t % 500 === 0) IT.push({ k: pick(['H', 'S', 'R']), x: cam.x + VW * .3, y: -10, vx: 0, vy: 0, t: 0, air: 1 });
   };
-  b.draw = () => { const x = b.x - cam.x, w = s => b.fl > 1 ? tinted(s, '#fff', .6) : s, i = b.mv ? (b.t >> 3) & 3 : 0; const ai = ((Math.round(b.ca / (PI / 12)) % 24) + 24) % 24; spr(g, w(S.hCannon[ai]), x + 30 + (b.rc || 0) * .5, b.y - 104, 1); spr(g, w(S.hermit[i]), x, b.y + 2, 1); const c = b.cl; spr(g, w(S.hClaw[c > 0 ? 1 : 0]), x - 44, b.y - 30 - (c > 0 ? c * 12 : 0), 1, c > 0 ? c * .9 : c < 0 ? -.42 : Math.sin(b.t * .05) * .1); };
+  b.draw = () => { const x = b.x - cam.x, w = s => b.fl > 1 ? tinted(s, '#fff', .6) : s, i = b.mv ? (b.t >> 3) & 3 : 0; const ai = ((Math.round(b.ca / (PI / 12)) % 24) + 24) % 24; if (Art.ok) { spr(g, w(S.hermit[i]), x, b.y + 2 - (b.mv && i & 1 ? 1 : 0), 1); spr(g, w(S.hGun), x + 18 + (b.rc || 0) * .5, b.y - 104, 1, -b.ca * .8); } else { spr(g, w(S.hCannon[ai]), x + 30 + (b.rc || 0) * .5, b.y - 104, 1); spr(g, w(S.hermit[i]), x, b.y + 2, 1); } const c = b.cl; spr(g, w(S.hClaw[c > 0 ? 1 : 0]), x - 44, b.y - 30 - (c > 0 ? c * 12 : 0), 1, c > 0 ? c * .9 : c < 0 ? -.42 : Math.sin(b.t * .05) * .1); };
   return b;
 }
 /* ───────── 魔王：水龍王 ───────── */
@@ -280,8 +280,8 @@ function mkDragon() {
     const A = S.dr[b.ph === 3 ? 'r' : 'b'], w = s => b.fl > 1 || (b.hp <= 0 && b.t & 4) ? tinted(s, '#fff', .55) : s, C = cam.x;
     for (const s of b.sp) { const q = s.t - s.w, up = q < 0 ? 0 : q < 5 ? q / 5 : q < 26 ? 1 : 1 - (q - 26) / 14; if (q < 0) { if (s.t & 4) { g.fillStyle = '#ff5140'; g.fillRect(s.x - C - 15, 195, 30, 3); } g.fillStyle = '#e8c4f4'; g.fillRect(s.x - C + rnd(-14, 14), 196 - rnd(8), 2, 2); } else { g.save(); g.beginPath(); g.rect(0, 0, VW, 199); g.clip(); spr(g, A.spike, s.x - C, 200 + (1 - up) * 104); g.restore(); } }
     for (let i = 23; i >= 0; i--) { const s = b.segs[i], bk = Math.cos(s.a) < 0, rot = bk ? s.a - PI : s.a; if (i === 23) spr(g, w(A.tail), s.x - C, s.y, 0, s.a, 1); if (i === 5 || i === 13) spr(g, w(A.leg), s.x - C, s.y + 8, bk, Math.sin(b.t * .06 + i) * .3); spr(g, w(A.seg[SI(i)]), s.x - C, s.y, bk, rot); }
-    const x = b.x - C, fl = b.side > 0, f = -b.side; for (const k of [0, 1]) { g.strokeStyle = b.ph === 3 ? '#ffc238' : '#e4eef6'; g.lineWidth = 2; g.beginPath(); for (let i = 0; i < 9; i++) g[i ? 'lineTo' : 'moveTo'](x + f * (58 - i * 6), b.y + (k ? 2 : -10) + (k ? 1 : -1) * i * 2.4 + Math.sin(b.t * .09 - i * .6 + k * 2) * i * .8); g.stroke(); } g.lineWidth = 1;
-    spr(g, w(A.head[clamp(Math.round(b.mo), 0, 2)]), x, b.y, fl);
+    const x = b.x - C, fl = b.side > 0, f = -b.side; if (!Art.ok) for (const k of [0, 1]) { g.strokeStyle = b.ph === 3 ? '#ffc238' : '#e4eef6'; g.lineWidth = 2; g.beginPath(); for (let i = 0; i < 9; i++) g[i ? 'lineTo' : 'moveTo'](x + f * (58 - i * 6), b.y + (k ? 2 : -10) + (k ? 1 : -1) * i * 2.4 + Math.sin(b.t * .09 - i * .6 + k * 2) * i * .8); g.stroke(); } g.lineWidth = 1;
+    spr(g, w(A.head[Art.ok && b.hp <= 0 ? 3 : clamp(Math.round(b.mo), 0, 2)]), x, b.y, fl);
     if (b.beam) { const [mx] = mouth(), y = b.beam.y, r = b.beam.r + Math.sin(T * 1.3) * 1.5, X = mx - C, x0 = b.side > 0 ? 0 : X, ww = b.side > 0 ? X : VW - X; g.fillStyle = b.ph === 3 ? '#ff5a28' : '#2a90f0'; g.fillRect(x0, y - r, ww, r * 2); g.fillStyle = b.ph === 3 ? '#ffc238' : '#84e4ff'; g.fillRect(x0, y - r * .66, ww, r * 1.32); g.fillStyle = '#fff'; g.fillRect(x0, y - r * .3, ww, r * .6); for (let i = 0; i < 12; i++) g.fillRect(x0 + rnd(ww), y + rnd(-r, r) * 1.3, rnd(4, 14), 1); spr(g, S.boomS[2 + (T >> 1 & 1)], X, y); }
     if (b.warn) { const y = b.warn.y; if (T & 8) { g.globalAlpha = .28; g.fillStyle = '#ff3a3a'; g.fillRect(0, y - b.warn.h / 2, VW, b.warn.h); g.globalAlpha = 1; } g.fillStyle = '#ff5a4a'; for (let i = 0; i < VW / 26 + 1; i++) { const X = (i * 26 - T * b.side * 1.6) % (VW + 26), q = X < 0 ? X + VW + 26 : X; for (let k = 0; k < 5; k++) g.fillRect(q + (b.side > 0 ? k : 4 - k), y - k, 2, k * 2 + 1); } tip(b.warn.lo ? 'lo' : 'hi', b.warn.lo ? '低空攻擊！<b>跳起來並按住</b>噴射' : '高空攻擊！<b>按下</b>蹲低'); }
     for (const h of b.th) { const X = h.x - C, G = gy(h.x); if (h.t < h.w) { g.globalAlpha = .15 + h.t / h.w * .3; g.fillStyle = '#ffe45a'; g.fillRect(X - 13, 0, 26, G); g.globalAlpha = 1; if (h.t & 4) { g.fillRect(X - 13, G - 2, 26, 2); } } else { for (const [c, W] of [['#5ad0ff', 7], ['#e8ffff', 3]]) { g.fillStyle = c; let q = X; for (let y = 0; y < G; y += 8) { const n = clamp(q + rnd(-8, 8), X - 9, X + 9); g.fillRect(Math.min(q, n) - W / 2, y, Math.abs(n - q) + W, 8); q = n; } } } }
@@ -292,11 +292,14 @@ function bossDie(b) { b.dt = 0; stop = 14; flash = 8; flashC = '#fff'; EB = []; 
 function bossDeath(b, n, cb) { b.dt++; shake = Math.max(shake, 4); if (b.dt % 7 === 0) { const s = b.segs && Math.random() < .6 ? pick(b.segs.slice(0, 14)) : { x: b.x + rnd(-60, 60), y: b.y - (b.segs ? 0 : 50) + rnd(-36, 30) }; boom(s.x, s.y, Math.random() < .3 ? 'L' : 'M'); } if (b.dt === n) { boom(b.x, b.y - (b.segs ? 0 : 40), 'L'); boom(b.x - 40, b.y - 30, 'L'); boom(b.x + 40, b.y - 20, 'L'); flash = 16; flashC = '#fff'; cb(); } }
 function dragonEnd() {
   const x = clamp(BS.x, cam.x + 90, cam.x + VW - 90); BS = null; LK = { hold: 1 }; st.sm = { x, y: 120, t: 0 }; Snd.music('win'); if (P.tank) exitTank(); if (P.dead) respawn();
-  st.fin = () => talk([['sm', '嗚……其實朕只是氣到膨脹。你們不要再亂丟垃圾了啦。'], ['cat0', '……原來你這麼小一隻。'], ['cat0', '走吧，跟本喵回家。家裡有罐頭。'], ['sm', '有鮪魚口味的嗎？']], results);
+  st.fin = () => talk([['sm', '嗚……其實朕只是氣到膨脹。你們不要再亂丟垃圾了啦。'], ['cat0', '……原來你這麼小一隻。'], ['cat0', '走吧，跟本喵回家。家裡有罐頭。'], ['sm', '有鮪魚口味的嗎？']], ending);
+}
+function ending() { // 結局圖卡
+  if (!Art.ok) return results(); show('story'); $('skip').hidden = true; talk([['cat0', '海乾淨了，罐頭也有人分了。收工。', 4], ['sm', '潛水貓，明天吃什麼口味？', 4]], results);
 }
 function results() {
   const tb = Math.max(0, 600 - (st.t / 60 | 0)) * 50, pb = st.pows * 2000, nd = st.hurt === 0 ? 30000 : 0; score += tb + pb + nd; const nb = saveBest(100), pt = 100 - st.deaths * 11 - st.hurt * 3 - st.conts * 25 + st.pows * 2 + Math.min(20, st.bestC / 2), rk = pt >= 105 ? 'S' : pt >= 80 ? 'A' : pt >= 50 ? 'B' : 'C'; show('res'); const m = st.t / 3600 | 0, s = String((st.t / 60 | 0) % 60).padStart(2, '0');
-  panel('海洋恢復和平', `<div class="rk">${rk}</div>${score.toLocaleString()} 分${nb ? '　新紀錄！' : ''}<br>時間 ${m}:${s}　最高連擊 ${st.bestC}　救出 ${st.pows}／${SPAWN.filter(q => q[1] === 'pow').length} 人<br>${dsel < 2 ? `下一個挑戰：${DIFF[dsel + 1].n}難度` : '你已征服最高難度！'}`, '再玩一次', () => begin(), '回主選單', title);
+  panel('海洋恢復和平', `<div class="rk">${rk}</div>${score.toLocaleString()} 分${nb ? '　新紀錄！' : ''}<br>時間 ${m}:${s}　最高連擊 ${st.bestC}　救出 ${st.pows}／${SPAWN.filter(q => q[1] === 'pow').length} 人　吃魚 ${st.fish || 0} 條<br>${dsel < 2 ? `下一個挑戰：${DIFF[dsel + 1].n}難度` : '你已征服最高難度！'}`, '再玩一次', () => begin(), '回主選單', title);
 }
 /* ───────── 主迴圈 ───────── */
 function step() {
@@ -308,7 +311,7 @@ function step() {
   if (st.t === 330) tip('nd', '<b>L</b> 丟手雷　按住 <b>K</b> 噴射上升', '<b>手雷</b>丟炸彈，按住<b>跳躍</b>噴射上升');
   while (spawnI < SPAWN.length && SPAWN[spawnI][0] < cam.x + VW + 26) { const s = SPAWN[spawnI++]; spawn(s[1], s[0], s[2]); }
   lockStep(); for (const e of EN) if (!e.gone) enemyStep(e); EN = EN.filter(e => !e.gone); if (BS) BS.step();
-  bullets(); items(); fxStep(); camStep(); if (st.sm) { if (++st.sm.t === 90) st.fin(); st.sm.y = Math.min(188, st.sm.y + .7); }
+  bullets(); items(); fishStep(); fxStep(); camStep(); if (st.sm) { if (++st.sm.t === 90) st.fin(); st.sm.y = Math.min(188, st.sm.y + .7); }
   if (T % 4 === 0) hud();
 }
 function lockStep() {
@@ -331,6 +334,29 @@ function bullets() {
   EB = EB.filter(b => !b.x0 && inView(b.x, 40) && b.y > -90 && b.t < 420);
 }
 function freeP(p) { p.s = 1; p.t = 0; st.pows++; add(500, p.x, p.y - 40); Snd.play('pick'); }
+/* 啃魚：小魚游到嘴邊就自動啃。每三條補一格血，滿血改加分；不會打斷射擊 */
+const FISHN = 3;
+function fishStep() {
+  if (P.eat > 0) { P.eat--; if (P.eat === 26 || P.eat === 17) { Snd.play('bite', .8, 1.15); sparks(P.x + P.f * 9, P.y - 25, 2, '#fff', .7); } }
+  if (--fishT <= 0) { // 從畫面外游進來，打魔王時少一點
+    fishT = rnd(110, 210) * (BS ? 2 : 1); if (FI.filter(f => !f.d).length < 5) { const s = Math.random() < .7 ? 1 : -1, x = s > 0 ? cam.x + VW + 16 : cam.x - 16; FI.push({ x, y: gy(x) > 260 ? rnd(110, 165) : gy(x) - pick([16, 24, 30, 48, 66]), v: -s * rnd(.35, .7), k: rnd(3) | 0, p: rnd(6), t: 0, d: 0 }); }
+  }
+  for (const f of FI) {
+    f.t++; if (f.d) { f.d++; f.y -= .35; f.x += Math.sin(f.d * .15) * .4; continue; }
+    const mx = P.x + P.f * 8, my = P.y - (P.cr ? 15 : 25), dx = f.x - mx, dy = f.y - my, near = !P.dead && !P.tank && Math.abs(dx) < 46 && Math.abs(dy) < 30;
+    f.x += f.v * (near ? 1.7 : 1); f.y += Math.sin(T * .05 + f.p) * .16; const G = gy(f.x) - 9; if (G < 240 && f.y > G) f.y = G; // 靠近時會嚇到游快一點，但貓追得上
+    if (near) tip('fish', '靠近<b>小魚</b>就會啃來吃，三條補一格血');
+    if (!P.dead && !P.tank && P.eat < 12 && Math.abs(dx) < 17 && Math.abs(dy) < 17) {
+      f.d = 1; P.eat = 36; P.ek = f.k; if (!K.fire && Math.abs(P.vx) < .3 && Math.abs(f.x - P.x) > 3) P.f = sgn(f.x - P.x); st.fish = (st.fish || 0) + 1; Snd.play('bite'); bub(f.x, f.y, 5, .8); sparks(f.x, f.y, 5, ['#ff9a3c', '#ffd84a', '#7ad8f0'][f.k], 1.2);
+      if (P.hp < D.hp) { if (++P.ate >= FISHN) { P.ate = 0; P.hp++; pop('吃飽了，補血！'); Snd.play('meow'); hud(); } } else { P.ate = 0; add(300, f.x, f.y - 14); }
+    }
+  }
+  FI = FI.filter(f => f.d < 50 && f.x > cam.x - 40 && f.x < cam.x + VW + 40);
+}
+function drawFish(cx) {
+  for (const f of FI) { const x = f.x - cx, up = Math.sin(f.t * .25) * .12; if (f.d) { g.globalAlpha = clamp((50 - f.d) / 25, 0, 1); spr(g, S.bone || S.fish[f.k][0], x, f.y, f.v < 0, Math.sin(f.d * .12) * .3); g.globalAlpha = 1; } else spr(g, S.food ? S.food[f.k] : S.fish[f.k][(T >> 3) & 1], x, f.y, f.v < 0, up); }
+  if (P.eat > 0 && P.ate > 0 && !P.dead) for (let i = 0; i < FISHN; i++) { const s = S.food ? S.food[0] : S.fish[2][0]; spr(g, i < P.ate ? s : tinted(s, '#0a1a2c', .85), P.x - cx + (i - 1) * 15, P.y - 56, 0, 0, 1, S.food ? .6 : 1); } // 頭上顯示吃了幾條
+}
 function items() {
   for (const p of PO) { p.t++; if (p.s === 0) { if (Math.abs(p.x - P.x) < 60) tip('pow', '<b>射擊</b>繩子救出人質，會送你武器！'); if (Math.abs(p.x - P.x) < 15 && Math.abs(p.y - P.y) < 24 && !P.dead && !P.tank && K.fire) freeP(p); } else if (p.s === 1 && p.t === 34) { IT.push({ k: p.w, x: p.x + 14, y: p.y - 24, vx: .5, vy: -2, t: 0 }); p.s = 2; p.t = 0; } else if (p.s === 2 && p.t > 46) { p.x -= 1.8; if (p.x < cam.x - 30) p.gone = 1; } } PO = PO.filter(p => !p.gone && p.x > cam.x - 60);
   for (const i of IT) { i.t++; if (!i.fix) { i.vy = Math.min(i.air ? .8 : 2, i.vy + .08); i.x = clamp(i.x + i.vx, cam.x + 8, cam.x + VW - 8); i.vx *= .96; const f = floorAt(i.x, i.y, i.y + i.vy)[0] - (i.k.length > 1 ? 5 : 0); if (i.vy > 0 && i.y + i.vy >= f) { i.y = f; i.vy = 0; i.vx = 0; i.air = 0; } else i.y += i.vy; } const big = i.k.length === 1, dx = P.x - i.x, dy = P.y - 16 - i.y, d = Math.hypot(dx, dy); if (P.dead) continue; if (!big && d < 46) { i.x += dx / d * 2.4; i.y += dy / d * 2.4; i.fix = 1; } if (d < (P.tank ? 34 : big ? 24 : 14) && i.t > 8) { i.gone = 1; if (big) giveW(i.k); else { add({ coin: 100, can: 300, pearl: 500 }[i.k], i.x, i.y - 8); Snd.play('coin'); } } if (i.t > 1100 && !i.fix) i.gone = 1; } IT = IT.filter(i => !i.gone && i.x > cam.x - 30 && i.y < 300);
@@ -344,13 +370,18 @@ const DG = { 0: '757', 1: '262', 2: '717', 3: '717', '!': '222' }, FONT = { 0: '
 function num(t, x, y, c) { x = Math.round(x - t.length * 2); y = Math.round(y); for (const p of [['#0a0a14', 1], [c, 0]]) { g.fillStyle = p[0]; for (let i = 0; i < t.length; i++) { const f = FONT[t[i]]; if (f) for (let k = 0; k < 15; k++) if (f[k] === '1') { if (p[1]) g.fillRect(x + i * 4 + k % 3 - 1, y + (k / 3 | 0) - 1, 3, 3); else g.fillRect(x + i * 4 + k % 3, y + (k / 3 | 0), 1, 1); } } } }
 // 圖卡鋪滿畫面，z 放大、px/py 平移 (0~1)
 function cover(im, z = 1, px = .5, py = .5) { const k = Math.max(VW / im.width, VH / im.height) * z, w = im.width * k, h = im.height * k; g.imageSmoothingEnabled = true; g.drawImage(im, (VW - w) * px, (VH - h) * py, w, h); g.imageSmoothingEnabled = false; }
+// 三段遠景：珊瑚海 → 沉沒城市 → 龍宮，交界處慢慢淡入
+function farBack(k, cx, al) {
+  const b = Art.im[k], w = b.width / 2, h = b.height / 2, o = cx * .12; g.globalAlpha = al;
+  for (let n = Math.floor(o / w); n * w - o < VW; n++) { const x = Math.round((n * w - o) * 2) / 2; if (n & 1) { g.save(); g.translate(x + w, 0); g.scale(-1, 1); g.drawImage(b, 0, -34, w, h); g.restore(); } else g.drawImage(b, x, -34, w, h); }
+}
 function backdrop(cx) {
-  const k = Art.ok ? 1 - clamp((cx + VW / 2 - 1480) / 320, 0, 1) : 0; if (k < 1) oldBack(cx); if (k > 0) {
-    g.globalAlpha = k; const b = Art.im.coralsea, w = b.width / 2, h = b.height / 2, o = cx * .12; g.drawImage(b, Math.round(-o * 2) / 2, -34, w, h); if (w - o < VW) { g.save(); g.translate(Math.round((w * 2 - o) * 2) / 2, 0); g.scale(-1, 1); g.drawImage(b, 0, -34, w, h); g.restore(); }
-    g.globalCompositeOperation = 'lighter'; g.fillStyle = '#dcfff0'; for (let i = 0; i < 5; i++) { const x = ((i * 113 - cx * .12) % (VW + 160) + VW + 160) % (VW + 160) - 60, q = 16 + (i * 13) % 26; g.globalAlpha = k * Math.max(0, .035 + .03 * Math.sin(T * .013 + i * 2)); g.beginPath(); g.moveTo(x, 0); g.lineTo(x + q, 0); g.lineTo(x + q - 56, 215); g.lineTo(x - 90, 215); g.fill(); } g.globalCompositeOperation = 'source-over';
-    g.globalAlpha = k; g.drawImage(Wd.reef, -Math.round(cx * .5 * 2) / 2, 0, Wd.reef.width / 2, VH); g.globalAlpha = 1;
+  if (!Art.ok) oldBack(cx); else {
+    const L = cx + VW / 2, a = clamp((L - 1480) / 320, 0, 1), b = clamp((L - 3700) / 320, 0, 1); if (a < 1) farBack('coralsea', cx, 1); if (a > 0 && b < 1) farBack('city', cx, a); if (b > 0) farBack('palace', cx, b);
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = b > .5 ? '#d8a8ff' : '#dcfff0'; for (let i = 0; i < 5; i++) { const x = ((i * 113 - cx * .12) % (VW + 160) + VW + 160) % (VW + 160) - 60, q = 16 + (i * 13) % 26; g.globalAlpha = Math.max(0, .035 + .03 * Math.sin(T * .013 + i * 2)); g.beginPath(); g.moveTo(x, 0); g.lineTo(x + q, 0); g.lineTo(x + q - 56, 215); g.lineTo(x - 90, 215); g.fill(); } g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = 1; const rx = Math.round(cx) / 2; g.drawImage(Wd.reef, rx * 2, 0, VW * 2, VH * 2, 0, 0, VW, VH);
   }
-  for (const f of ambient) { f.x += f.v; const x = ((f.x - cx * .6) % (VW + 40) + VW + 40) % (VW + 40) - 20; spr(g, S.fish[f.k][(T >> 3) & 1], x, f.y + Math.sin(T * .02 + f.p) * 5, f.v < 0); }
+  for (const f of ambient) { f.x += f.v; const x = ((f.x - cx * .6) % (VW + 40) + VW + 40) % (VW + 40) - 20; const s = S.fish[f.k][(T >> 3) & 1]; g.globalAlpha = Art.ok ? .55 : 1; spr(g, Art.ok ? tinted(s, '#123a5c', .7) : s, x, f.y + Math.sin(T * .02 + f.p) * 5, f.v < 0); g.globalAlpha = 1; }
 }
 function oldBack(cx) {
   const L = cx + VW / 2, bl = (e, w = 160) => clamp((L - e + w) / (w * 2), 0, 1), a = bl(1640), b = bl(3860); g.globalAlpha = 1; g.drawImage(Wd.sky[a >= 1 ? 1 : 0], 0, 0); if (a > 0 && a < 1) { g.globalAlpha = a; g.drawImage(Wd.sky[1], 0, 0); } if (b > 0) { g.globalAlpha = b; g.drawImage(Wd.sky[2], 0, 0); } g.globalAlpha = 1;
@@ -359,7 +390,7 @@ function oldBack(cx) {
   im(Wd.mid, .5, 0);
 }
 function groundLayer(cx) {
-  for (const k of Wd.kelp) { const x = k.x - cx; if (x < -20 || x > VW + 20) continue; if (Art.ok && k.x < 1640) { spr(g, tinted(S.kelp, '#1c5a78', .35), x, gy(k.x) + 3, k.w > 2, Math.sin(T * .025 + k.p) * .06, 1, k.h / 58); continue; } const n = k.h / 3 | 0, Y = gy(k.x); for (let i = 0; i < n; i++) { g.fillStyle = k.c[i & 1]; const o = Math.sin(T * .03 + k.p + i * .35) * i * .28; g.fillRect(Math.round(x + o) + (i & 1 ? -1 : 0), Y - i * 3 - 2, k.w, 3); if (i % 3 === 1) g.fillRect(Math.round(x + o) + (i & 2 ? 2 : -3), Y - i * 3 - 3, 3, 2); } }
+  for (const k of Wd.kelp) { const x = k.x - cx; if (x < -20 || x > VW + 20) continue; if (Art.ok) { spr(g, tinted(S.kelp, ['#1c5a78', '#1a4a5c', '#5a2a78'][secOf(k.x)], [.35, .5, .6][secOf(k.x)]), x, gy(k.x) + 3, k.w > 2, Math.sin(T * .025 + k.p) * .06, 1, k.h / 58); continue; } const n = k.h / 3 | 0, Y = gy(k.x); for (let i = 0; i < n; i++) { g.fillStyle = k.c[i & 1]; const o = Math.sin(T * .03 + k.p + i * .35) * i * .28; g.fillRect(Math.round(x + o) + (i & 1 ? -1 : 0), Y - i * 3 - 2, k.w, 3); if (i % 3 === 1) g.fillRect(Math.round(x + o) + (i & 2 ? 2 : -3), Y - i * 3 - 3, 3, 2); } }
   for (let c = Math.floor(cx / 512); c <= Math.floor((cx + VW) / 512); c++) if (Wd.ground[c]) g.drawImage(Wd.ground[c], Math.round(c * 512 - cx), 0, 512, GH);
   g.fillStyle = '#ffffff'; for (let i = 0; i < VW; i += 6) { const X = cx + i | 0, v = Math.sin(X * .05 + T * .03) + Math.sin(X * .031 - T * .022); if (v > 1.1 && gy(X) < 250) { g.globalAlpha = .28; g.fillRect(i, gy(X) + 1, 6, 1); } } g.globalAlpha = 1;
 }
@@ -368,7 +399,7 @@ function drawP() {
   const x = Math.round(P.x - cam.x), f = P.f;
   if (Art.ok && !P.tank) return drawCat(x, f);
   if (P.dead) { if (P.dead < 46) { spr(g, S.legJump[0], x, P.y, f < 0, -f * P.dead * .05); spr(g, S.catUp[2], x, P.y - 9, f < 0, -f * P.dead * .05); } else { g.globalAlpha = clamp((105 - P.dead) / 40, 0, .9); spr(g, S.ghost, x + Math.sin(P.dead * .1) * 6, P.y - (P.dead - 46) * 1.1, f < 0); g.globalAlpha = 1; } return; }
-  if (P.tank) { const t = TK, X = Math.round(t.x - cam.x), w = s => t.fl > 0 ? tinted(s, '#fff', .7) : s; spr(g, w(S.catFace), X - f * 4, t.y - 34, f < 0); spr(g, w(S.tankGun[((Math.round(P.ang / (PI / 12)) % 24) + 24) % 24]), X + f * 4, t.y - 32, f < 0); spr(g, w(S.tank[((t.tr | 0) % 4 + 4) % 4]), X, t.y + (Math.abs(t.vx) > .3 && T & 4 ? -1 : 0), f < 0); if (P.mz) spr(g, S.muz[3 - P.mz], X + f * (4 + Math.cos(P.ang) * 24), t.y - 32 + Math.sin(P.ang) * 24, f < 0, f * P.ang); return; }
+  if (P.tank) { const t = TK, X = Math.round(t.x - cam.x), w = s => t.fl > 0 ? tinted(s, '#fff', .7) : s; const by = Math.abs(t.vx) > .3 && T & 4 ? -1 : 0, R = Art.ok ? 33 : 24, gun = () => { if (Art.ok) spr(g, w(S.tankBar), X + f * 4, t.y - 32 + by, f < 0, f * P.ang); else spr(g, w(S.tankGun[((Math.round(P.ang / (PI / 12)) % 24) + 24) % 24]), X + f * 4, t.y - 32, f < 0); }; if (!Art.ok) { spr(g, w(S.catFace), X - f * 4, t.y - 34, f < 0); gun(); } spr(g, w(S.tank[((t.tr | 0) % 4 + 4) % 4]), X, t.y + by, f < 0); if (Art.ok) gun(); if (P.mz) spr(g, S.muz[3 - P.mz], X + f * (4 + Math.cos(P.ang) * R), t.y - 32 + Math.sin(P.ang) * R, f < 0, f * P.ang); return; }
   if (P.inv > 0 && P.inv % 6 < 2 && !TALK) return; const cr = P.cr ? 5 : 0, sq = P.sq > 2 ? 1 : 0, y = Math.round(P.y), uy = y - 9 + cr + P.bob + sq + (P.gnd && !P.vx && (T >> 5) & 1 ? 1 : 0), mv = Math.abs(P.vx);
   ribbon(x - f * 5, y - 10 + cr, 6, -f, 2.6, '#151622', '#3b3f55', 3, 1, P.gnd ? -.9 : .6); ribbon(x - f * 4, uy - 11, 6, -f, 3, '#c8262a', '#ee5140', 3.4, 0, mv > .5 ? -.1 : P.vy > .5 ? -1.4 : .7);
   const lg = P.cr ? S.legCrouch[0] : !P.gnd ? (P.vy < .3 ? S.legJump[0] : S.legFall[0]) : mv > .3 ? S.legRun[(P.run * 2.2 | 0) & 7] : S.legIdle[0]; spr(g, lg, x, y, f < 0); spr(g, S.catUp[st.fireT || P.w !== 'P' ? 1 : 0], x, uy, f < 0);
@@ -385,17 +416,17 @@ function drawCat(x, f) {
   if (P.dead) { if (P.dead < 46) spr(g, S.cat[42], x, P.y, f < 0, -f * Math.min(P.dead, 16) * .03); else { g.globalAlpha = clamp((105 - P.dead) / 60, 0, .75); spr(g, tinted(S.cat[0], '#dff6ff', .75), x + Math.sin(P.dead * .1) * 6, P.y - (P.dead - 46) * 1.1, f < 0); g.globalAlpha = 1; } return; }
   if (P.inv > 0 && P.inv % 6 < 2 && !TALK) return; const p = aimPose(), mv = Math.abs(P.vx) > .3, row = !P.gnd ? 9 : mv ? 1 + ((P.run * 2.2 | 0) & 7) : 0, i = p > 3 ? 36 + p : row * 4 + (p === 0 && P.ncd > 5 ? 3 : p), y = Math.round(P.y), rc = P.rec ? Math.min(2, P.rec) * .5 : 0;
   if (P.jet) { g.fillStyle = T & 2 ? '#fff' : '#8cf0f4'; g.fillRect(x - f * 11 - 1, y - 17, 3, 5 + (T & 3)); }
-  spr(g, S.cat[i], x - f * rc, y, f < 0, 0, P.sq > 2 ? .94 : 1); const [mx, my, a] = muzzle(); if (P.mz && P.w !== 'L') spr(g, S.muz[3 - P.mz], mx - cam.x, my, f < 0, f * a);
+  const wc = S.catW[P.w], cs = !wc || i > 40 || i < 40 && (i & 3) === 3 ? S.cat[i] : wc[i === 40 ? 3 : i], ea = P.eat > 0 && S.catE && !(K.fire && P.eat < 24) ? S.catE[P.eat <= 9 && row === 0 ? 3 : row * 4 + (P.eat > 30 ? 0 : P.eat > 18 ? 1 : 2)] : 0; spr(g, ea || cs, x - f * rc, y, f < 0, 0, P.sq > 2 ? .94 : 1); const [mx, my, a] = muzzle(); if (P.mz && P.w !== 'L') spr(g, S.muz[3 - P.mz], mx - cam.x, my, f < 0, f * a);
   drawAids(x, y, f, mx, my, a);
 }
 function draw() {
-  g.imageSmoothingEnabled = false; if (M === 'title') return drawTitle(); if (M === 'story') return drawStory(st.scene);
+  g.imageSmoothingEnabled = false; if (M === 'title') return drawTitle(); if (M === 'story' || st.scene === 4) return drawStory(st.scene);
   const cx = Math.round(cam.x), sx = shake > 0 ? Math.round(rnd(-shake, shake) * .6) : 0, sy = shake > 0 ? Math.round(rnd(-shake, shake) * .5) : 0, rx = cam.x; cam.x = cx; backdrop(cx); g.save(); g.translate(sx, sy - OY); if (BS && BS.k === 'dragon') { BS.draw(); }
   groundLayer(cx); if (BS && BS.k === 'dragon' && BS.beam) { } if (BS && BS.k !== 'dragon') BS.draw();
-  for (const p of PO) spr(g, p.s === 0 ? S.pow.tied[(p.t >> 4) & 1] : p.s === 1 ? S.pow.free[(p.t >> 2) & 1] : p.t < 46 ? S.pow.salute : S.pow.free[(p.t >> 2) & 1], p.x - cx, p.y, !Art.ok && p.s === 2 && p.t > 46); if (TK && !P.tank) { spr(g, S.tankGun[0], TK.x - cx + 4, TK.y - 32); spr(g, S.tank[0], TK.x - cx, TK.y); if (T & 16) { g.fillStyle = '#ffd23c'; for (let k = 0; k < 6; k++) g.fillRect(TK.x - cx - 6 + k, TK.y - 66 + k, 12 - k * 2, 1); } }
+  for (const p of PO) spr(g, p.s === 0 ? S.pow.tied[(p.t >> 4) & 1] : p.s === 1 ? S.pow.free[(p.t >> 2) & 1] : p.t < 46 ? S.pow.salute : S.pow.free[(p.t >> 2) & 1], p.x - cx, p.y, !Art.ok && p.s === 2 && p.t > 46); if (TK && !P.tank) { if (Art.ok) { spr(g, S.tankE, TK.x - cx, TK.y); spr(g, S.tankBar, TK.x - cx + 4, TK.y - 32); } else { spr(g, S.tankGun[0], TK.x - cx + 4, TK.y - 32); spr(g, S.tank[0], TK.x - cx, TK.y); } if (T & 16) { g.fillStyle = '#ffd23c'; for (let k = 0; k < 6; k++) g.fillRect(TK.x - cx - 6 + k, TK.y - 66 + k, 12 - k * 2, 1); } }
   for (const e of EN) if (inView(e.x, 60)) drawE(e); if (st.sm) spr(g, S.drSmall[(st.sm.t >> 4) & 1], st.sm.x - cx, st.sm.y, st.sm.x > P.x);
   for (const i of IT) { const s = S.crate[i.k] || (i.k === 'coin' ? S.coin[(i.t >> 2) & 3] : i.k === 'pearl' ? S.pearl[(i.t >> 3) & 1] : S.can); if (i.t > 960 && i.t & 4 && !i.fix) continue; if (i.air) { g.strokeStyle = '#e8ffff'; g.beginPath(); g.arc(i.x - cx, i.y - 9, 17, 0, 6.3); g.stroke(); } spr(g, s, i.x - cx, i.y - (i.k.length === 1 && !i.air ? Math.round(Math.sin(i.t * .1) + 1) : 0)); }
-  drawP(); for (const n of GR_) spr(g, S.gren[(n.t >> 2) & 3], n.x - cx, n.y); for (const b of BU) { const a = Math.atan2(b.vy, b.vx); if (b.k === 'p') spr(g, S.pel, b.x - cx, b.y); else spr(g, b.k === 'r' ? S.torp[(T >> 1) & 1] : b.k === 'c' ? S.shellP : S.bul, b.x - cx, b.y, 0, a); }
+  drawFish(cx); drawP(); for (const n of GR_) spr(g, S.gren[(n.t >> 2) & 3], n.x - cx, n.y); for (const b of BU) { const a = Math.atan2(b.vy, b.vx); if (b.k === 'p') spr(g, S.pel, b.x - cx, b.y); else spr(g, b.k === 'r' ? S.torp[(T >> 1) & 1] : b.k === 'c' ? S.shellP : S.bul, b.x - cx, b.y, 0, a); }
   for (const f of FX) { if (f.corpse) { if (f.t > 40 && f.t & 2) continue; spr(g, f.corpse, f.x - cx, f.y + 14, f.vx > 0, f.r); } else if (f.ch) { const a = f.r = f.r || rnd(6.28), d = (14 - f.t) * 2.4; g.fillStyle = f.t & 1 ? '#fff' : '#84e4ff'; g.fillRect(f.x - cx + Math.cos(a) * d, f.y + Math.sin(a) * d, 2, 2); } else spr(g, f.s[Math.min(13, f.t | 0)], f.x - cx, f.y); }
   for (const b of EB) { if (b.mark && b.t & 4) { g.fillStyle = '#ff5140'; const Y = gy(b.mark); g.fillRect(b.mark - cx - 9, Y - 1, 18, 2); g.fillRect(b.mark - cx - 1, Y - 6, 2, 6); } if (b.k === 't') spr(g, S.trident, b.x - cx, b.y, 0, Math.atan2(b.vy, b.vx)); else spr(g, b.k === 's' ? S.eshell : b.k === 'B' ? S.ebB[(b.t >> 2) & 1] : S.eb[(b.t >> 2) & 1], b.x - cx, b.y); }
   for (const p of PT) { const x = p.x - cx; if (p.k === 'b') spr(g, S.bub[p.s], x, p.y); else if (p.k === 't') num(p.t, x, p.y, p.c); else if (p.k === 'r') { g.strokeStyle = '#e8ffff'; g.globalAlpha = p.l / 14; g.lineWidth = 2; g.beginPath(); g.arc(x, p.y, p.s, 0, 6.3); g.stroke(); g.globalAlpha = 1; g.lineWidth = 1; } else { g.fillStyle = p.c; const s = p.s || 1; g.fillRect(Math.round(x), Math.round(p.y), s, s); } }
@@ -420,7 +451,7 @@ function drawTitle() {
 }
 function drawStory(n) {
   if (Art.ok) { // 圖卡：慢慢推近，換卡時閃白
-    if (st.card !== n) { st.card = n; st.cardT = T; } const t = T - st.cardT, z = 1.02 + Math.min(t, 600) * .00022, q = [[.5, .35], [.4 + Math.min(t, 600) * .0004, .5], [.62, .3], [.45, .4]][n]; cover(Art.im['story' + n], z, q[0], q[1]);
+    if (st.card !== n) { st.card = n; st.cardT = T; } const t = T - st.cardT, z = 1.02 + Math.min(t, 600) * .00022, q = [[.5, .35], [.4 + Math.min(t, 600) * .0004, .5], [.62, .3], [.45, .4], [.5, .3]][n]; cover(Art.im[n === 4 ? 'ending' : 'story' + n], z, q[0], q[1]);
     if (n === 1 && t < 90) { const s = (90 - t) / 30; g.drawImage(cv, 0, 0, cv.width, cv.height, rnd(-s, s), rnd(-s, s), VW, VH); } if (n === 3) for (let i = 0; i < 9; i++) spr(g, S.bub[i % 5], (i * 61 + T * .3) % VW, VH - (T * 1.4 + i * 47) % VH);
     if (t < 14) { g.globalAlpha = 1 - t / 14; g.fillStyle = n ? '#fff' : '#000'; g.fillRect(0, 0, VW, VH); g.globalAlpha = 1; } return;
   }
@@ -430,4 +461,4 @@ function drawStory(n) {
 }
 let last = 0, acc = 0, LOOP = true;
 function frame(t) { requestAnimationFrame(frame); if (!LOOP) return; acc += Math.min(100, t - last); last = t; let n = 0; while (acc >= 16.6 && n++ < 5) { acc -= 1000 / 60; step(); } if (acc < -17) acc = 0; if (n) draw(); }
-buildSprites(); loadArt(p => $('lbar').style.transform = `scaleX(${p})`).then(() => { applyArt(); buildLayers(); buildReef(); buildGround(); reset(); fit(); addEventListener('resize', fit); new ResizeObserver(fit).observe($('app')); title(); $('load').remove(); requestAnimationFrame(frame); });
+buildSprites(); loadArt(p => $('lbar').style.transform = `scaleX(${p})`).then(() => { applyArt(); if (!Art.ok) buildLayers(); buildReef(); buildGround(); reset(); fit(); addEventListener('resize', fit); new ResizeObserver(fit).observe($('app')); title(); $('load').remove(); requestAnimationFrame(frame); });
