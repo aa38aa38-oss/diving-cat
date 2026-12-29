@@ -40,7 +40,8 @@ button:focus-visible{outline:3px solid #ffd23c;outline-offset:2px}
 #obody{font-size:17px;line-height:1.7;font-variant-numeric:tabular-nums}#obody .bar{width:min(320px,70vw);height:14px;border:2px solid #f2fbff;margin:4px auto}#obody .bar i{display:block;height:100%;background:#ffb52c}
 #obody .rk{font-size:58px;line-height:1;font-weight:900;color:#ffd23c}.bs{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 #pad{position:absolute;inset:0;pointer-events:none;z-index:3}
-#stick{position:absolute;pointer-events:auto;left:max(16px,var(--safe-l,0px));bottom:max(14px,var(--safe-b,0px));width:132px;height:132px;border-radius:50%;background:#06182a59;border:3px solid #ffffff73}
+#zone{position:absolute;pointer-events:auto;left:0;bottom:0;width:46%;height:70%}.port #zone{width:50%;height:auto;top:calc(var(--pt) - 14px)}
+#stick{position:absolute;pointer-events:none;left:max(16px,var(--safe-l,0px));bottom:max(14px,var(--safe-b,0px));width:132px;height:132px;border-radius:50%;background:#06182a59;border:3px solid #ffffff73}
 #knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#ffffffa6}
 #btns{position:absolute;pointer-events:auto;right:max(14px,var(--safe-r,0px));bottom:max(12px,var(--safe-b,0px));width:196px;height:150px}
 .b{position:absolute;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#06182a73;border:3px solid #ffffff80;font-size:15px;text-shadow:0 1px 2px #000}

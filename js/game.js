@@ -16,7 +16,7 @@ let M = 'title', T = 0, P, K = {}, Kp = {}, cam, EN, BU, EB, GR_, IT, FX, PT, PO
 
 /* ───────── 輸入：按鍵有緩衝，稍微早按也算 ───────── */
 const KEY = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyJ: 'fire', KeyZ: 'fire', KeyK: 'jump', KeyX: 'jump', Space: 'jump', KeyL: 'nade', KeyC: 'nade' };
-function press(k) { if (!K[k]) Kp[k] = 9; K[k] = 1; }
+let lastH = 'r'; function press(k) { if (!K[k]) { Kp[k] = 9; if (k === 'l' || k === 'r') lastH = k; } K[k] = 1; }
 addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) togglePause(); return; }
   if (e.code === 'KeyM') { muteBtn(); return; }
@@ -30,9 +30,22 @@ addEventListener('blur', () => { K = {}; if (M === 'play') togglePause(true); })
 $('stage').addEventListener('pointerup', () => { if (TALK) talkNext(); });
 { // 觸控：搖桿＋可滑動換鍵的按鈕
   const stk = $('stick'), knob = $('knob'), btn = $('btns'), bs = [...document.querySelectorAll('.b')]; let sid = null; const held = new Map();
-  const mv = e => { const r = stk.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const d = Math.hypot(x, y), q = d > 1 ? 1 / d : 1; knob.style.transform = `translate(${x * q * R * .62}px,${y * q * R * .62}px)`; const on = d > .22, set = (k, v) => v ? press(k) : K[k] = 0; set('l', on && x < -.3 * Math.max(d, .5)); set('r', on && x > .3 * Math.max(d, .5)); set('u', on && y < -.48 * Math.max(d, .5)); set('d', on && y > .6 * Math.max(d, .5)); };
-  const up = e => { if (e.pointerId !== sid) return; sid = null; knob.style.transform = ''; K.l = K.r = K.u = K.d = 0; };
-  stk.addEventListener('pointerdown', e => { sid = e.pointerId; stk.setPointerCapture(sid); mv(e); }); stk.addEventListener('pointermove', e => { if (e.pointerId === sid) mv(e); }); for (const n of ['pointerup', 'pointercancel']) stk.addEventListener(n, up);
+  // 浮動搖桿：拇指按哪裡，中心就在哪裡；推超過範圍時中心跟著走，反方向一拉就有反應
+  const zone = $('zone'), REACH = 40, DEG = 180 / PI; let ox = 0, oy = 0, rx = 0, ry = 0, tap = null;
+  const mv = e => {
+    if (tap && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) > 7) { [ox, oy] = tap; tap = null; } // 開始推了，就以按下的位置為中心
+    let x = e.clientX - ox, y = e.clientY - oy, d = Math.hypot(x, y); if (d > REACH) { const q = 1 - REACH / d; ox += x * q; oy += y * q; x = e.clientX - ox; y = e.clientY - oy; d = REACH; }
+    stk.style.transform = `translate(${ox - rx}px,${oy - ry}px)`; knob.style.transform = `translate(${x}px,${y}px)`;
+    // 方向有「黏性」：進入和離開的角度不同，拇指微微抖動不會來回切換
+    const was = K.l || K.r || K.u || K.d, on = d > (was ? 6 : 9), el = Math.atan2(Math.abs(y), Math.abs(x)) * DEG, set = (k, v) => v ? press(k) : K[k] = 0;
+    const H = on && el < (K.l || K.r ? 66 : 58), U = on && y < 0 && el > (K.u ? 26 : 34), D = on && y > 0 && el > (K.d ? 30 : 38); set('l', H && x < 0); set('r', H && x > 0); set('u', U); set('d', D);
+  };
+  const up = e => { if (e.pointerId !== sid) return; sid = null; knob.style.transform = stk.style.transform = ''; K.l = K.r = K.u = K.d = 0; if (TALK && e.type === 'pointerup') talkNext(); };
+  zone.addEventListener('pointerdown', e => {
+    if (sid !== null) return; sid = e.pointerId; zone.setPointerCapture(sid); stk.style.transform = ''; const r = stk.getBoundingClientRect(); rx = r.left + r.width / 2; ry = r.top + r.height / 2; ox = e.clientX; oy = e.clientY;
+    const x = ox - rx, y = oy - ry, d = Math.hypot(x, y); if (Math.abs(x) > r.width * .28 && d < r.width * .56) { tap = [e.clientX, e.clientY]; ox -= Math.sign(x) * 24; } else tap = null; mv(e); // 直接點在搖桿左右邊緣＝立刻往那邊走
+  });
+  zone.addEventListener('pointermove', e => { if (e.pointerId === sid) mv(e); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(n, up);
   const hit = e => { let b = null, bd = 1.35; for (const q of bs) { const r = q.getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) / (r.width / 2); if (d < bd) { bd = d; b = q; } } return b; };
   const upd = () => { const on = new Set(held.values()); for (const q of bs) { const v = on.has(q); q.classList.toggle('on', v); if (v) press(q.dataset.k); else K[q.dataset.k] = 0; } };
   btn.addEventListener('pointerdown', e => { btn.setPointerCapture(e.pointerId); held.set(e.pointerId, hit(e)); upd(); }); btn.addEventListener('pointermove', e => { if (held.has(e.pointerId)) { const h = hit(e); if (h && h !== held.get(e.pointerId)) { held.set(e.pointerId, h); upd(); } } }); for (const n of ['pointerup', 'pointercancel']) btn.addEventListener(n, e => { held.delete(e.pointerId); upd(); });
@@ -131,12 +144,13 @@ function beamHit(e, x, y, c, s, N, r) { const cx = e.x, cy = e.y - e.h / 2, t = 
 function playerStep() {
   if (P.dead) { P.dead++; P.vy += .07; P.x += P.vx * .5; P.y = Math.min(P.y + P.vy, gy(P.x) > 260 ? 330 : gy(P.x)); if (P.dead > 105) { if (--P.lives <= 0) { P.lives = 0; gameOver(); } else respawn(); } return; }
   if (P.inv > 0) P.inv--; if (P.cd > 0) P.cd--; if (P.rec > 0) P.rec--; if (P.mz > 0) P.mz--; if (P.claw > 0) P.claw--; if (P.drop > 0) P.drop--; if (P.nt > 0) P.nt--; if (P.beam > 0) P.beam--; if (P.sq > 0) P.sq--; if (st.fireT > 0) st.fireT--; if (P.ncd > 0) P.ncd--;
-  const dir = (K.r ? 1 : 0) - (K.l ? 1 : 0); P.bob = 0;
+  const dir = K.l && K.r ? (lastH === 'l' ? -1 : 1) : (K.r ? 1 : 0) - (K.l ? 1 : 0); P.bob = 0; // 左右同時按：後按的優先
   if (P.tank) return tankStep(dir);
   P.cr = K.d && P.gnd && !K.u; const mx = P.cr ? .75 : 1.85, ac = P.gnd ? .3 : .2;
   if (dir) { P.vx = clamp(P.vx + dir * ac, -Math.max(mx, Math.abs(P.vx) - .1), Math.max(mx, Math.abs(P.vx) - .1)); P.f = dir; } else P.vx *= P.gnd ? .7 : .93; if (Math.abs(P.vx) < .06) P.vx = 0;
   // 瞄準
-  let ta = 0; if (K.u) ta = dir ? -PI / 4 : -PI / 2; else if (K.d && !P.gnd) ta = dir ? PI / 4 : PI / 2; P.ang += (ta - P.ang) * (P.w === 'H' ? .24 : .5); if (Math.abs(ta - P.ang) < .04) P.ang = ta;
+  // 照越南大戰的規則：按上＝朝正上方，邊走邊按也一樣；只有重機槍能打斜向，轉向時會掃出一道扇形
+  const hm = P.w === 'H', dg = hm && dir ? .5 : 1, ta = K.u ? -PI / 2 * dg : K.d && !P.gnd ? PI / 2 * dg : 0; P.ang = hm ? P.ang + clamp(ta - P.ang, -.14, .14) : ta;
   // 跳躍：離開平台後 7 格內仍可跳；太早按會先記住
   P.coy = P.gnd ? 7 : P.coy - 1;
   if (Kp.jump > 0 && P.coy > 0) { Kp.jump = 0; if (K.d && P.gnd && floorAt(P.x, P.y - 1, P.y + 1)[1]) { P.drop = 14; P.gnd = 0; P.y += 3; P.coy = 0; } else { P.vy = -4.2; P.gnd = 0; P.coy = 0; Snd.play('jump'); bub(P.x, P.y, 5, .8); } }
@@ -169,10 +183,16 @@ function spawn(k, x, o = {}) {
   const e = Object.assign({ k, x, y: o.y || gy(x), vx: 0, vy: 0, t: rnd(30) | 0, st: o.idle ? 'idle' : 'go', c: rnd(20, 80) | 0, f: -1, fl: 0, gnd: 0, seen: 0 }, ET[k]); if (['jelly', 'puff', 'manta'].includes(k)) e.y0 = e.y; e.hp *= e.prop ? 1 : k === 'shrimp' ? 1 : D.hpMul; e.rg = rnd(80, 150); if (o.l) e.x = cam.x - 16, e.y = gy(e.x); if (o.lock) e.lock = 1; EN.push(e); return e;
 }
 const targets = () => { const a = EN.filter(e => e.hp > 0 && inView(e.x, 10)); if (BS && BS.hp > 0 && BS.act) a.push(...BS.parts()); return a; };
+/* 受擊反應：k 越大越明顯。hr 倒數期間身體後仰、壓扁、抖動；先白閃再轉紅 */
+const DEBRIS = { shrimp: ['#ff7a5a', '#ffb090'], gunner: ['#5ad0c0', '#b8fff0'], elite: ['#c07aff', '#e8c8ff'], crab: ['#e0402a', '#ffb52c'], puff: ['#ffd84a', '#fff0b0'], jelly: ['#c07aff', '#ff9ae0'], manta: ['#5a6a8a', '#a8b8d8'], conch: ['#e8a890', '#ffe0d0'], barrel: ['#a0522d', '#ffb52c'], box: ['#a0703c', '#e0b070'], hermit: ['#e0402a', '#8a96a8'], dragon: ['#3aa0d0', '#ffd84a'] };
+function react(e, d, x, y, dir, src, n = 2) {
+  const auto = e.hr > 5; e.fl = src === 'l' || auto ? 7 : 10; e.hr = d >= 4 || src === 'c' ? 15 : 10; e.hm = d >= 4 || src === 'c' ? 1.5 : 1; e.hd = dir || 1;
+  if (src !== 'l' || T % 5 === 0) { PT.push({ k: 'h', x: x + rnd(-3, 3), y: y + rnd(-3, 3), vx: 0, vy: 0, l: 7, s: d >= 4 ? 13 : 9, r: rnd(1.5) }); if (PT.length < 240) for (let i = 0; i < n; i++) PT.push({ k: 'g', x, y, vx: e.hd * rnd(.4, 2) + rnd(-.5, .5), vy: rnd(-2.6, -.8), c: pick(DEBRIS[e.k] || ['#fff']), s: rnd(2, 4) | 0, l: rnd(24, 44) }); }
+}
 function hitE(e, d, x, y, dir, src) {
-  if (e.boss) { e.boss.hit(e, d, x, y, src); return; }
-  if (e.hp <= 0) return; if (e.k === 'crab' && e.st === 'guard' && dir === -e.f && src !== 'x' && src !== 'c') { if (T % 3 === 0) { sparks(x, y, 3, '#fff'); Snd.play('clink', .7); } e.hp -= d * .12; e.kb = dir * .6; tip('crab', '蟹將在防禦！丟<b>手雷</b>、用<b>貓爪</b>，或跳到背後', '蟹將在防禦！丟<b>手雷</b>，或跳到背後'); if (e.hp > 0) return; } else e.hp -= d;
-  e.fl = 4; if (e.st === 'idle') { e.st = 'scare'; e.c = 26; } sparks(x, y, src === 'l' ? 1 : 3, src === 'l' ? '#8cf6ff' : '#ffd23c', 1.8); if (src !== 'l' || T % 6 < 2) Snd.play('hit');
+  if (e.boss) { const b = e.boss, h = b.hp; b.hit(e, d, x, y, src); if (b.hp < h && b.hp > 0) react(b, d, x, y, dir || sgn(b.x - P.x), src, e.p === 'seg' ? 0 : 2); return; }
+  if (e.hp <= 0) return; if (e.k === 'crab' && e.st === 'guard' && dir === -e.f && src !== 'x' && src !== 'c') { if (T % 3 === 0) { sparks(x, y, 3, '#fff'); Snd.play('clink', .7); } e.hp -= d * .12; e.kb = dir * .6; e.hr = 6; e.hm = .5; e.hd = dir; tip('crab', '蟹將在防禦！丟<b>手雷</b>、用<b>貓爪</b>，或跳到背後', '蟹將在防禦！丟<b>手雷</b>，或跳到背後'); if (e.hp > 0) return; } else e.hp -= d;
+  react(e, d, x, y, dir, src); if (!e.prop && !['crab', 'conch', 'manta', 'mine'].includes(e.k)) e.kb = (dir || 0) * 1.3; else if (d >= 4 && e.k === 'crab') e.kb = (dir || 0) * 3; if (e.st === 'idle') { e.st = 'scare'; e.c = 26; } sparks(x, y, src === 'l' ? 1 : 3, src === 'l' ? '#8cf6ff' : '#ffd23c', 1.8); if (src !== 'l' || T % 6 < 2) Snd.play('hit', 1.35, e.k === 'crab' || e.k === 'conch' ? .75 : 1);
   if (e.hp <= 0) killE(e, dir, src);
 }
 function killE(e, dir, src) {
@@ -191,12 +211,12 @@ const fireOK = () => EN.filter(e => e.wind).length < 2 + st.rk * 3; // 同時出
 const slow = () => 1.4 - st.rk * .65, spd = () => .78 + st.rk * .42;
 function eb(o) { if (EB.length < 90) EB.push(Object.assign({ k: 'o', vx: 0, vy: 0, g: 0, r: 4, t: 0, d: 1 }, o)); }
 function enemyStep(e) {
-  e.t++; if (e.fl > 0) e.fl--; const dx = P.x - e.x, ad = Math.abs(dx), dy = P.y - 16 - (e.y - e.h / 2), live = !P.dead; if (e.kb) { e.x += e.kb; e.kb = 0; }
+  e.t++; if (e.fl > 0) e.fl--; if (e.hr > 0) e.hr--; const dx = P.x - e.x, ad = Math.abs(dx), dy = P.y - 16 - (e.y - e.h / 2), live = !P.dead; if (e.kb) { e.x += e.kb; e.kb = 0; }
   if (e.prop) { if (e.y < gy(e.x)) e.y = Math.min(gy(e.x), e.y + 2); return; }
   if (!e.lock && e.x < cam.x - 60) { e.gone = 1; return; }
   switch (e.k) {
     case 'shrimp': case 'gunner': case 'elite': {
-      e.wind = 0; const gun = e.k !== 'shrimp';
+      e.wind = 0; const gun = e.k !== 'shrimp'; if (e.hr > 5) { e.vx = 0; phys(e, .15); break; } // 被打到會愣一下
       if (e.st === 'idle') { e.vx = 0; if (ad < 105) { e.st = 'scare'; e.c = 34; txt(e.x, e.y - 44, '!', '#ffd23c'); Snd.play('alert', .7); } }
       else if (e.st === 'scare') { e.vx = 0; if (--e.c <= 0) { e.st = 'go'; e.c = 50 * slow(); } }
       else if (e.st === 'go') { e.f = sgn(dx); const plat = e.y < gy(e.x) - 8; if (ad > e.rg || !inView(e.x, -14)) e.vx = plat ? 0 : e.f * (e.k === 'elite' ? 1.05 : .8); else e.vx = ad < 34 && gun ? -e.f * .6 : 0; if (gy(e.x + e.vx * 14) > 260) e.vx = 0; if (--e.c <= 0 && inView(e.x, -8) && live && fireOK()) { e.st = 'aim'; e.c = Math.round((gun ? 32 : 28) * slow()); e.vx = 0; e.n = 0; } }
@@ -217,9 +237,13 @@ function enemyStep(e) {
   }
   if (live && !e.prop && over(e, P.x, P.y - (P.tank ? 14 : 14), P.tank ? 12 : 3) && (e.k === 'mine' || e.k === 'puff' && e.st === 'swell' || e.k === 'manta' || e.k === 'jelly') && !P.inv) { if (e.k === 'mine') { e.gone = 1; boom(e.x, e.y - 6, 'S'); } hurtP(1, sgn(dx)); }
 }
-function drawE(e) {
-  const x = e.x - cam.x, fl = e.f < 0, W = s => e.fl > 1 ? tinted(s, '#ffffff', .85) : s;
-  if (e.k === 'shrimp' || e.k === 'gunner' || e.k === 'elite') { const q = S[e.k], i = e.st === 'idle' ? (e.t >> 3) & 1 : (e.an | 0) & 3; const s = e.st === 'scare' ? q.scare : e.st === 'aim' ? (e.k === 'shrimp' ? q.aim : q.aim) : e.st === 'thr' ? (e.k === 'shrimp' ? q.thr : q.up) : q.walk[i]; spr(g, W(s), x + (e.st === 'scare' ? (e.t & 2) - 1 : 0), e.y - (e.st === 'idle' && (e.t >> 4) & 1 ? 2 : 0), fl); if (e.st === 'aim' && e.c < 14 && e.c & 2) { g.fillStyle = '#fff'; g.fillRect(x + e.f * 16 - 2, e.y - (e.k === 'shrimp' ? 27 : 17), 5, 1); g.fillRect(x + e.f * 16, e.y - (e.k === 'shrimp' ? 29 : 19), 1, 5); } }
+function recoil(e, px, py, f) { // 只動畫面，不動碰撞範圍
+  if (!(e.hr > 0)) return f(); const k = Math.min(1, e.hr / 9) * e.hm, j = e.hr & 2 ? 1 : -1; g.save(); g.translate(px + e.hd * 5 * k + j * k, py); g.rotate(e.hd * .2 * k); g.scale(1 + .13 * k, 1 - .15 * k); g.translate(-px, -py); f(); g.restore();
+}
+function drawE(e) { const air = e.k === 'puff' || e.k === 'jelly' || e.k === 'manta'; recoil(e, Math.round(e.x - cam.x), air ? e.y - e.h / 2 : e.y, () => drawE0(e)); }
+function drawE0(e) {
+  const low = e.hp < e.hpmax * .4 && e.hpmax > 4 && T % 26 < 5, x = e.x - cam.x, fl = e.f < 0, W = s => e.fl > 7 ? tinted(s, '#ffffff', .85) : e.fl > 1 ? tinted(s, '#ff2414', .5) : low ? tinted(s, '#ff2414', .3) : s;
+  if (e.k === 'shrimp' || e.k === 'gunner' || e.k === 'elite') { const q = S[e.k], i = e.st === 'idle' ? (e.t >> 3) & 1 : (e.an | 0) & 3; const s = e.hr > 3 && q.hurt ? q.hurt : e.st === 'scare' ? q.scare : e.st === 'aim' ? (e.k === 'shrimp' ? q.aim : q.aim) : e.st === 'thr' ? (e.k === 'shrimp' ? q.thr : q.up) : q.walk[i]; spr(g, W(s), x + (e.st === 'scare' ? (e.t & 2) - 1 : 0), e.y - (e.st === 'idle' && (e.t >> 4) & 1 ? 2 : 0), fl); if (e.st === 'aim' && e.c < 14 && e.c & 2) { g.fillStyle = '#fff'; g.fillRect(x + e.f * 16 - 2, e.y - (e.k === 'shrimp' ? 27 : 17), 5, 1); g.fillRect(x + e.f * 16, e.y - (e.k === 'shrimp' ? 29 : 19), 1, 5); } }
   else if (e.k === 'crab') { const q = S.crab; spr(g, W(e.st === 'guard' ? q.guard[(e.an | 0) & 3] : e.st === 'atk' ? q.atk : q.walk[(e.an | 0) & 3]), x + (e.st === 'wind' ? (e.t & 2) - 1 : 0), e.y, fl); }
   else if (e.k === 'puff') spr(g, W(S.puff[e.st === 'swell' ? ((e.c >> 2) & 1) + 1 : 0]), x, e.y - 10, fl);
   else if (e.k === 'jelly') { if (e.st === 'zap' || e.st === 'wind') { g.strokeStyle = e.st === 'zap' ? '#e8ffff' : '#ff9ae0'; g.globalAlpha = e.st === 'zap' ? 1 : .5; for (let k = 0; k < (e.st === 'zap' ? 3 : 1); k++) { g.beginPath(); for (let i = 0; i <= 14; i++) { const a = i / 14 * 6.283, r = 34 + (e.st === 'zap' ? rnd(-5, 5) : 0); g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, e.y - 15 + Math.sin(a) * r); } g.stroke(); } g.globalAlpha = 1; } spr(g, W(e.st === 'zap' && S.jellyZ || S.jelly[(e.t >> 3) & 3]), x, e.y - 14, fl); }
@@ -243,7 +267,7 @@ function mkHermit() {
     if (P.x > b.x - 52 && P.y > b.y - 60) hurtP(1, -1), P.x = Math.min(P.x, b.x - 54);
     if (!IT.length && P.w === 'P' && b.t % 500 === 0) IT.push({ k: pick(['H', 'S', 'R']), x: cam.x + VW * .3, y: -10, vx: 0, vy: 0, t: 0, air: 1 });
   };
-  b.draw = () => { const x = b.x - cam.x, w = s => b.fl > 1 ? tinted(s, '#fff', .6) : s, i = b.mv ? (b.t >> 3) & 3 : 0; const ai = ((Math.round(b.ca / (PI / 12)) % 24) + 24) % 24; if (Art.ok) { spr(g, w(S.hermit[i]), x, b.y + 2 - (b.mv && i & 1 ? 1 : 0), 1); spr(g, w(S.hGun), x + 18 + (b.rc || 0) * .5, b.y - 104, 1, -b.ca * .8); } else { spr(g, w(S.hCannon[ai]), x + 30 + (b.rc || 0) * .5, b.y - 104, 1); spr(g, w(S.hermit[i]), x, b.y + 2, 1); } const c = b.cl; spr(g, w(S.hClaw[c > 0 ? 1 : 0]), x - 44, b.y - 30 - (c > 0 ? c * 12 : 0), 1, c > 0 ? c * .9 : c < 0 ? -.42 : Math.sin(b.t * .05) * .1); };
+  b.draw = () => { const x = b.x - cam.x, w = s => b.fl > 1 && b.fl & 2 ? tinted(s, '#fff', .6) : s, i = b.mv ? (b.t >> 3) & 3 : 0; const ai = ((Math.round(b.ca / (PI / 12)) % 24) + 24) % 24; if (Art.ok) { spr(g, w(S.hermit[i]), x, b.y + 2 - (b.mv && i & 1 ? 1 : 0), 1); spr(g, w(S.hGun), x + 18 + (b.rc || 0) * .5, b.y - 104, 1, -b.ca * .8); } else { spr(g, w(S.hCannon[ai]), x + 30 + (b.rc || 0) * .5, b.y - 104, 1); spr(g, w(S.hermit[i]), x, b.y + 2, 1); } const c = b.cl; spr(g, w(S.hClaw[c > 0 ? 1 : 0]), x - 44, b.y - 30 - (c > 0 ? c * 12 : 0), 1, c > 0 ? c * .9 : c < 0 ? -.42 : Math.sin(b.t * .05) * .1); };
   return b;
 }
 /* ───────── 魔王：水龍王 ───────── */
@@ -277,7 +301,7 @@ function mkDragon() {
   const rest = () => { b.st = 'rest'; b.c = [86, 66, 48][b.ph - 1] * slow(); b.warn = 0; b.out = 0; };
   const follow = () => { let px = b.x, py = b.y; const calm = b.st !== 'dash' || b.out !== 3; for (let i = 0; i < 24; i++) { const s = b.segs[i], L = i ? R_(i) * .92 : 8; if (calm) { const wx = b.x + b.side * (i * 12 + 6), wy = b.y + Math.sin(i * .42 + b.t * .035) * Math.min(56, i * 9) + i * 2; s.x += (wx - s.x) * .03; s.y += (wy - s.y) * .05; } const dx = s.x - px, dy = s.y - py, d = Math.hypot(dx, dy) || 1; s.x = px + dx / d * L; s.y = py + dy / d * L; s.a = Math.atan2(py - s.y, px - s.x); px = s.x; py = s.y; } };
   b.draw = () => {
-    const A = S.dr[b.ph === 3 ? 'r' : 'b'], w = s => b.fl > 1 || (b.hp <= 0 && b.t & 4) ? tinted(s, '#fff', .55) : s, C = cam.x;
+    const A = S.dr[b.ph === 3 ? 'r' : 'b'], w = s => b.fl > 1 && b.fl & 2 || (b.hp <= 0 && b.t & 4) ? tinted(s, '#fff', .55) : s, C = cam.x;
     for (const s of b.sp) { const q = s.t - s.w, up = q < 0 ? 0 : q < 5 ? q / 5 : q < 26 ? 1 : 1 - (q - 26) / 14; if (q < 0) { if (s.t & 4) { g.fillStyle = '#ff5140'; g.fillRect(s.x - C - 15, 195, 30, 3); } g.fillStyle = '#e8c4f4'; g.fillRect(s.x - C + rnd(-14, 14), 196 - rnd(8), 2, 2); } else { g.save(); g.beginPath(); g.rect(0, 0, VW, 199); g.clip(); spr(g, A.spike, s.x - C, 200 + (1 - up) * 104); g.restore(); } }
     for (let i = 23; i >= 0; i--) { const s = b.segs[i], bk = Math.cos(s.a) < 0, rot = bk ? s.a - PI : s.a; if (i === 23) spr(g, w(A.tail), s.x - C, s.y, 0, s.a, 1); if (i === 5 || i === 13) spr(g, w(A.leg), s.x - C, s.y + 8, bk, Math.sin(b.t * .06 + i) * .3); spr(g, w(A.seg[SI(i)]), s.x - C, s.y, bk, rot); }
     const x = b.x - C, fl = b.side > 0, f = -b.side; if (!Art.ok) for (const k of [0, 1]) { g.strokeStyle = b.ph === 3 ? '#ffc238' : '#e4eef6'; g.lineWidth = 2; g.beginPath(); for (let i = 0; i < 9; i++) g[i ? 'lineTo' : 'moveTo'](x + f * (58 - i * 6), b.y + (k ? 2 : -10) + (k ? 1 : -1) * i * 2.4 + Math.sin(b.t * .09 - i * .6 + k * 2) * i * .8); g.stroke(); } g.lineWidth = 1;
@@ -421,15 +445,15 @@ function drawCat(x, f) {
 }
 function draw() {
   g.imageSmoothingEnabled = false; if (M === 'title') return drawTitle(); if (M === 'story' || st.scene === 4) return drawStory(st.scene);
-  const cx = Math.round(cam.x), sx = shake > 0 ? Math.round(rnd(-shake, shake) * .6) : 0, sy = shake > 0 ? Math.round(rnd(-shake, shake) * .5) : 0, rx = cam.x; cam.x = cx; backdrop(cx); g.save(); g.translate(sx, sy - OY); if (BS && BS.k === 'dragon') { BS.draw(); }
-  groundLayer(cx); if (BS && BS.k === 'dragon' && BS.beam) { } if (BS && BS.k !== 'dragon') BS.draw();
+  const cx = Math.round(cam.x), sx = shake > 0 ? Math.round(rnd(-shake, shake) * .6) : 0, sy = shake > 0 ? Math.round(rnd(-shake, shake) * .5) : 0, rx = cam.x; cam.x = cx; backdrop(cx); g.save(); g.translate(sx, sy - OY); const bd = () => { if (BS.hr > 0) BS.hr--; const k = (BS.hr || 0) / 10 * (BS.hm || 1); g.save(); g.translate((BS.hd || 1) * 4 * k + (BS.hr & 2 ? k : -k) * 1.5, 0); BS.draw(); g.restore(); }; if (BS && BS.k === 'dragon') bd();
+  groundLayer(cx); if (BS && BS.k === 'dragon' && BS.beam) { } if (BS && BS.k !== 'dragon') bd();
   for (const p of PO) spr(g, p.s === 0 ? S.pow.tied[(p.t >> 4) & 1] : p.s === 1 ? S.pow.free[(p.t >> 2) & 1] : p.t < 46 ? S.pow.salute : S.pow.free[(p.t >> 2) & 1], p.x - cx, p.y, !Art.ok && p.s === 2 && p.t > 46); if (TK && !P.tank) { if (Art.ok) { spr(g, S.tankE, TK.x - cx, TK.y); spr(g, S.tankBar, TK.x - cx + 4, TK.y - 32); } else { spr(g, S.tankGun[0], TK.x - cx + 4, TK.y - 32); spr(g, S.tank[0], TK.x - cx, TK.y); } if (T & 16) { g.fillStyle = '#ffd23c'; for (let k = 0; k < 6; k++) g.fillRect(TK.x - cx - 6 + k, TK.y - 66 + k, 12 - k * 2, 1); } }
   for (const e of EN) if (inView(e.x, 60)) drawE(e); if (st.sm) spr(g, S.drSmall[(st.sm.t >> 4) & 1], st.sm.x - cx, st.sm.y, st.sm.x > P.x);
   for (const i of IT) { const s = S.crate[i.k] || (i.k === 'coin' ? S.coin[(i.t >> 2) & 3] : i.k === 'pearl' ? S.pearl[(i.t >> 3) & 1] : S.can); if (i.t > 960 && i.t & 4 && !i.fix) continue; if (i.air) { g.strokeStyle = '#e8ffff'; g.beginPath(); g.arc(i.x - cx, i.y - 9, 17, 0, 6.3); g.stroke(); } spr(g, s, i.x - cx, i.y - (i.k.length === 1 && !i.air ? Math.round(Math.sin(i.t * .1) + 1) : 0)); }
   drawFish(cx); drawP(); for (const n of GR_) spr(g, S.gren[(n.t >> 2) & 3], n.x - cx, n.y); for (const b of BU) { const a = Math.atan2(b.vy, b.vx); if (b.k === 'p') spr(g, S.pel, b.x - cx, b.y); else spr(g, b.k === 'r' ? S.torp[(T >> 1) & 1] : b.k === 'c' ? S.shellP : S.bul, b.x - cx, b.y, 0, a); }
   for (const f of FX) { if (f.corpse) { if (f.t > 40 && f.t & 2) continue; spr(g, f.corpse, f.x - cx, f.y + 14, f.vx > 0, f.r); } else if (f.ch) { const a = f.r = f.r || rnd(6.28), d = (14 - f.t) * 2.4; g.fillStyle = f.t & 1 ? '#fff' : '#84e4ff'; g.fillRect(f.x - cx + Math.cos(a) * d, f.y + Math.sin(a) * d, 2, 2); } else spr(g, f.s[Math.min(13, f.t | 0)], f.x - cx, f.y); }
   for (const b of EB) { if (b.mark && b.t & 4) { g.fillStyle = '#ff5140'; const Y = gy(b.mark); g.fillRect(b.mark - cx - 9, Y - 1, 18, 2); g.fillRect(b.mark - cx - 1, Y - 6, 2, 6); } if (b.k === 't') spr(g, S.trident, b.x - cx, b.y, 0, Math.atan2(b.vy, b.vx)); else spr(g, b.k === 's' ? S.eshell : b.k === 'B' ? S.ebB[(b.t >> 2) & 1] : S.eb[(b.t >> 2) & 1], b.x - cx, b.y); }
-  for (const p of PT) { const x = p.x - cx; if (p.k === 'b') spr(g, S.bub[p.s], x, p.y); else if (p.k === 't') num(p.t, x, p.y, p.c); else if (p.k === 'r') { g.strokeStyle = '#e8ffff'; g.globalAlpha = p.l / 14; g.lineWidth = 2; g.beginPath(); g.arc(x, p.y, p.s, 0, 6.3); g.stroke(); g.globalAlpha = 1; g.lineWidth = 1; } else { g.fillStyle = p.c; const s = p.s || 1; g.fillRect(Math.round(x), Math.round(p.y), s, s); } }
+  for (const p of PT) { const x = p.x - cx; if (p.k === 'b') spr(g, S.bub[p.s], x, p.y); else if (p.k === 't') num(p.t, x, p.y, p.c); else if (p.k === 'h') { const R = p.s * (1.15 - Math.abs(p.l - 4) * .16); g.save(); g.translate(x, p.y); g.rotate(p.r); for (const [c, q] of [['#ff9a2a', 1], ['#fff', .62]]) { g.fillStyle = c; g.beginPath(); for (let i = 0; i < 12; i++) { const a = i * PI / 6, w = (i & 1 ? .34 : 1) * R * q; g.lineTo(Math.cos(a) * w, Math.sin(a) * w); } g.fill(); } g.restore(); } else if (p.k === 'r') { g.strokeStyle = '#e8ffff'; g.globalAlpha = p.l / 14; g.lineWidth = 2; g.beginPath(); g.arc(x, p.y, p.s, 0, 6.3); g.stroke(); g.globalAlpha = 1; g.lineWidth = 1; } else { g.fillStyle = p.c; const s = p.s || 1; g.fillRect(Math.round(x), Math.round(p.y), s, s); } }
   g.restore(); cam.x = rx;
   if (going > 0 && going % 40 < 26) { g.fillStyle = '#10121c'; const X = VW - 62, Y = 96; for (const [c, o] of [['#3a0d12', 2], ['#ffd23c', 0]]) { g.fillStyle = c; g.fillRect(X - o, Y - 4 - o, 24 + o * 2, 9 + o * 2); for (let k = 0; k < 12 + o; k++) g.fillRect(X + 24 + k, Y - 12 + k - o, 1, Math.max(0, 25 - k * 2 + o * 2)); } }
   if (flash > 0) { g.globalAlpha = Math.min(.75, flash * .09); g.fillStyle = flashC; g.fillRect(0, 0, VW, VH); g.globalAlpha = 1; } if (P.hp === 1 && D.hp > 1 && !P.dead) { g.globalAlpha = .22 + .14 * Math.sin(T * .12); g.fillStyle = '#ff2a2a'; g.fillRect(0, 0, VW, 4); g.fillRect(0, VH - 4, VW, 4); g.fillRect(0, 0, 4, VH); g.fillRect(VW - 4, 0, 4, VH); g.globalAlpha = 1; }

@@ -21,7 +21,7 @@ const Snd = (() => {
     for (const k in DEF) { const a = DEF[k].slice(); a[0] = .3; a[1] = 0; zzfx(...a); buf[k] = [got, DEF[k][0], DEF[k][1]]; }
     zzfxX = real; zzfxV = V;
     master = real.createDynamicsCompressor(); master.threshold.value = -14; master.ratio.value = 6; const out = real.createGain(); out.gain.value = muted ? 0 : .8; master.connect(out); out.connect(real.destination);
-    sfxG = real.createGain(); sfxG.connect(master); musG = real.createGain(); musG.gain.value = .34; musG.connect(master); master.out = out;
+    sfxG = real.createGain(); sfxG.connect(master); musG = real.createGain(); musG.gain.value = .34; musG.connect(master); bgm = real.createGain(); bgm.gain.value = .85; bgm.connect(master); master.out = out;
   }
   function play(k, vol = 1, rate = 1) {
     if (real.state !== 'running') return; const t = real.currentTime, b = buf[k]; if (!b || t - (last[k] || -1) < .035) return; last[k] = t;
@@ -42,13 +42,22 @@ const Snd = (() => {
     if (!noise) { noise = real.createBuffer(1, 8820, 44100); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     const s = real.createBufferSource(), g = real.createGain(), f = real.createBiquadFilter(), D = c === 's' ? .14 : .04; s.buffer = noise; f.type = c === 's' ? 'bandpass' : 'highpass'; f.frequency.value = c === 's' ? 1800 : 7000; g.gain.setValueAtTime(c === 's' ? .8 : .28, t); g.gain.exponentialRampToValueAtTime(.001, t + D); s.connect(f); f.connect(g); g.connect(musG); s.start(t); s.stop(t + D + .02);
   }
+  /* ── 背景音樂檔（Gemini 生成）：只留兩首在記憶體，循環點對準小節；載不到時改用上面的編曲器 ── */
+  const TRK = { title: [.5, 64], level: [.5, 78], boss: [.5, 79.0494], win: [8.7423, 48, 0] }, NEXT = { title: 'level', level: 'boss', boss: 'win' }, bank = {}; let bgm, cur = null, chip = false;
+  const load = n => bank[n] || (bank[n] = fetch('music/' + n + '.mp3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => real.decodeAudioData(b, ok, no))).catch(() => { delete bank[n]; return null; }));
+  async function track(n) {
+    if (cur) { const c = cur, t = real.currentTime; cur = null; c.g.gain.cancelScheduledValues(t); c.g.gain.setValueAtTime(c.g.gain.value, t); c.g.gain.linearRampToValueAtTime(0, t + .35); c.s.stop(t + .4); }
+    chip = false; if (!n) return; const b = await load(n); if (song !== n || cur) return; if (!b) { chip = true; step = 0; next = 0; return; }
+    const s = real.createBufferSource(), g = real.createGain(), [a, len, from = a] = TRK[n]; s.buffer = b; s.loop = true; s.loopStart = a; s.loopEnd = a + len; s.connect(g); g.connect(bgm); s.start(0, from); cur = { s, g };
+    for (const k in bank) if (k !== n && k !== NEXT[n]) delete bank[k]; if (NEXT[n]) setTimeout(() => { if (song === n) load(NEXT[n]); }, 2500);
+  }
   setInterval(() => {
-    if (!song || real.state !== 'running' || document.hidden) return; const s = SONG[song], q = 15 / s.bpm; if (next < real.currentTime) next = real.currentTime + .03;
+    if (!chip || !song || real.state !== 'running' || document.hidden) return; const s = SONG[song], q = 15 / s.bpm; if (next < real.currentTime) next = real.currentTime + .03;
     while (next < real.currentTime + .16) { const i = step % s.lead.length, l = s.lead[i], b = s.bass[i % s.bass.length], c = s.drum[i % 16]; if (l !== '.') { tone(fq(l), next, q * 3.4, 'square', .2); tone(fq(l) * 1.004, next, q * 3, 'sawtooth', .1); } if (b !== '.') tone(fq(b), next, q * 1.8, 'triangle', .75); if (c !== '.') drum(c, next); next += q; step++; }
   }, 40);
   build();
   const unlock = () => { if (real.state !== 'running') real.resume().catch(() => { }); };
   for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, unlock, true);
   document.addEventListener('visibilitychange', () => { if (document.hidden) real.suspend(); else real.resume().catch(() => { }); });
-  return { play, music(n) { if (song !== n) { song = n; step = 0; next = 0; } }, get muted() { return muted; }, toggle() { muted = !muted; localStorage.setItem('dc_mute', muted ? '1' : '0'); master.out.gain.value = muted ? 0 : .8; return muted; } };
+  return { play, music(n) { if (song !== n) { song = n; track(n); } }, get bgm() { return { song, chip, on: !!cur, bank: Object.keys(bank), len: cur && cur.s.buffer.duration }; }, get muted() { return muted; }, toggle() { muted = !muted; localStorage.setItem('dc_mute', muted ? '1' : '0'); master.out.gain.value = muted ? 0 : .8; return muted; } };
 })();
