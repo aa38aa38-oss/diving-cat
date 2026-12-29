@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a2236">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>潛水貓：龍王覺醒</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<script src="js/mobile-guard.js"></script>
+<div id="app">
+  <div id="stage" data-hold>
+    <canvas id="cv"></canvas>
+    <div id="hud" hidden>
+      <div class="hl">
+        <div class="row"><b id="lives"></b><span id="hp"></span></div>
+        <div class="row weap"><b id="wname"></b><i id="ammo"></i><b class="nd">手雷</b><i id="nades"></i></div>
+      </div>
+      <div class="hr"><div id="score">0</div><div id="combo"></div></div>
+      <div id="boss" hidden><span id="bname"></span><div><i id="bbar"></i></div></div>
+    </div>
+    <div id="pop"></div><div id="tip"></div>
+    <div id="talk" hidden><canvas id="face" width="102" height="102"></canvas><div><b id="who"></b><p id="said"></p></div><span class="nx">▼</span></div>
+  </div>
+  <div id="pad" hidden>
+    <div id="stick" data-hold><i id="knob"></i></div>
+    <div id="btns" data-hold><div class="b" id="bN" data-k="nade">手雷</div><div class="b" id="bJ" data-k="jump">跳躍<small>按住噴射</small></div><div class="b" id="bF" data-k="fire">射擊</div></div>
+  </div>
+  <div id="tools" hidden><button id="skip" hidden>跳過</button><button id="mute">音效</button><button id="pause">暫停</button></div>
+  <div id="menu" class="ov">
+    <div class="diff" id="diff"><button data-d="0">簡單</button><button data-d="1">普通</button><button data-d="2">困難</button></div>
+    <p id="dtext"></p>
+    <button id="start" class="big">出擊</button>
+    <p class="keys" id="keys">方向鍵／WASD 移動瞄準　<b>J</b> 射擊　<b>K</b> 跳躍（按住噴射）　<b>L</b> 手雷</p>
+    <p id="best"></p>
+  </div>
+  <div id="over" class="ov dim" hidden><h2 id="ot"></h2><div id="obody"></div><div class="bs"><button id="o1" class="big"></button><button id="o2"></button></div></div>
+</div>
+<script src="vendor/zzfx.min.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/world.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
