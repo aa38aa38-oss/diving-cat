@@ -1,0 +1,84 @@
+'use strict';
+/* 四隻新魔王：冰甲海象王、生化章魚博士、熔岩巨人、外星法老。共用同一套骨架，各自只寫招式 */
+const BDEF = {
+  walrus: { n: '冰甲海象王', hp: 320, z: 2, home: 90, y: 199, talk: [['walrus', '誰放貓進來的！本王對貓毛過敏！'], ['cat', '那今天會很難受喔。']],
+    seq: { 1: ['slam', 'roar', 'slide', 'call'], 2: ['slide', 'slam', 'roar', 'slam', 'call'] }, box: b => [{ x: b.x, y: b.y - 4, w: 118, h: b.fr === 2 ? 70 : 104 }], touch: [52, 66] },
+  octo: { n: '生化章魚博士', hp: 340, z: 3, home: 92, y: 200, talk: [['octo', '完美的實驗體！把你的九條命交出來研究！'], ['cat', '一條都不給。包括吃剩的。']],
+    seq: { 1: ['spit', 'tent', 'ring', 'beam', 'call'], 2: ['tent', 'beam', 'spit', 'move', 'ring', 'call'] }, box: b => [{ x: b.x, y: b.y - 26, w: 96, h: 94 }, { x: b.x, y: b.y - 2, w: 140, h: 40 }], touch: [58, 80] },
+  golem: { n: '熔岩巨人', hp: 350, z: 4, home: 84, y: 208, rise: 1, talk: [['golem', '吾……睡了一萬年。誰……按的電鈴？'], ['cat', '送外賣的。餐點是手雷。']],
+    seq: { 1: ['fist', 'rock', 'fire', 'hand', 'call'], 2: ['hand', 'fist', 'fire', 'rock', 'fist', 'call'] }, box: b => [{ x: b.x - 26, y: b.y - 92, w: 54, h: 52 }, { x: b.x - 2, y: b.y - 6, w: 104, h: 88 }], touch: [62, 150] },
+  phar: { n: '外星法老', hp: 370, z: 5, home: 86, y: 124, fly: 1, talk: [['phar', '凡人的貓！跪下，本法老可以封你為寵物！'], ['cat0', '搞清楚，是人類在服侍本喵。']],
+    seq: { 1: ['bolt', 'pyr', 'obel', 'call', 'swoop'], 2: ['pyr', 'bolt', 'swoop', 'obel', 'bolt', 'call'] }, box: b => [{ x: b.x, y: b.y + 8, w: 48, h: 64 }, { x: b.x, y: b.y + 46, w: 72, h: 40 }], touch: [40, 40] },
+};
+function mkBoss(k) {
+  const Q = BDEF[k], b = { k, n: Q.n, x: Q.rise ? cam.x + VW - Q.home : cam.x + VW + 120, y: Q.rise ? Q.y + 170 : Q.y, side: 1, hp: Q.hp * D.hpMul, act: 0, st: 'in', t: 0, c: 0, fl: 0, ph: 1, i: 0, fr: 0, th: [], sp: [], pud: [], fist: [], hand: null, warn: 0, beam: null, dy: 0 }; b.max = b.hp;
+  const home = () => b.side > 0 ? cam.x + VW - Q.home : cam.x + Q.home, rest = () => { b.st = 'rest'; b.c = (b.ph > 1 ? 50 : 72) * slow(); b.fr = 0; b.warn = 0; b.beam = null; }, flat = 198, Z = S.z[Q.z];
+  const lob = (sp, x, y, tx, o) => { const tm = 84, G = gy(tx); eb(Object.assign({ k: 's', x, y, vx: (tx - x) / tm, vy: (G - y) / tm - .072 * tm / 2, g: .072, r: 7, mark: tx, sp, ro: .12 }, o)); };
+  const fan = (x, y, n, da, v, sp, r = 5) => { const a0 = Math.atan2(P.y - 15 - y, P.x - x); for (let i = 0; i < n; i++) { const a = a0 + (i - (n - 1) / 2) * da; eb({ x, y, vx: Math.cos(a) * v * spd(), vy: Math.sin(a) * v * spd(), sp, r }); } };
+  const charge = (x, y) => { if (b.c % 2 === 0) FX.push({ ch: 1, x, y, t: 0, v: 1 }); };
+  const wave = dir => eb({ x: b.x + dir * 50, y: flat, vx: dir * 2.6 * spd(), wv: 1, r: 11, sp: 'wave' });
+  const mouth = () => k === 'walrus' ? [b.x - b.side * 60, b.y - 86] : k === 'octo' ? [b.x - b.side * 26, b.y - 34] : k === 'golem' ? [b.x - 32, b.y - 98] : [b.x - b.side * 48, b.y - 20];
+  b.parts = () => Q.box(b).map((q, i) => Object.assign({ boss: b, p: i ? 'body' : 'head', me: !Q.fly && !i }, q));
+  b.hit = (e, d, x, y, src) => {
+    if (b.hp <= 0 || b.st === 'rage' || (src === 'x' || src === 'l') && b.sF === T) return; if (src === 'x' || src === 'l') b.sF = T; b.hp -= d; b.fl = 3; sparks(x, y, 2); if (T % 2) Snd.play('hit'); if (b.hp <= 0) { b.th = []; b.sp = []; b.pud = []; b.fist = []; b.hand = null; b.warn = 0; b.beam = null; b.fr = 1; return bossDie(b); }
+    if (b.ph === 1 && b.hp < b.max * .5) { b.ph = 2; b.st = 'rage'; b.c = 90; b.i = 0; b.warn = 0; b.beam = null; b.hand = null; b.fist = []; EB = []; b.fr = 1; pop(b.n + '發怒！'); Snd.play('roar'); IT.push({ k: pick(['H', 'L', 'R']), x: cam.x + VW * .45, y: -10, vx: 0, vy: 0, t: 0, air: 1 }, { k: 'F', x: cam.x + VW * .28, y: -40, vx: 0, vy: 0, t: 0, air: 1 }); }
+  };
+  const A = {
+    // 海象王
+    slam() { const w = 38 * slow() | 0; b.fr = b.c < w ? 1 : 2; b.dy = b.c < w ? -Math.min(14, b.c * .8) : 0; if (b.c === 0) Snd.play('alert', 1, .5); if (b.c === w) { shake = 10; Snd.play('boom'); wave(-1); wave(1); if (b.ph > 1) for (const s of [-1, 1]) eb({ x: b.x - s * 6, y: flat, vx: s * 1.7 * spd(), wv: 1, r: 11, sp: 'wave' }); for (let i = 0; i < 3 + b.ph; i++) { const x = i ? cam.x + 24 + rnd(VW - 150) : P.x; eb({ k: 's', x, y: -8 - i * 14, vx: 0, vy: .4, g: .045, r: 7, mark: x, sp: NB.ice }); } } if (b.c > w + 40) rest(); },
+    roar() { b.fr = 3; const w = 30 * slow() | 0, [x, y] = mouth(); if (b.c === 0) Snd.play('roar', .8, 1.2); if (b.c < w) charge(x, y); else if ((b.c - w) % (b.ph > 1 ? 6 : 8) === 0 && b.c < w + 70) { const a = Math.atan2(P.y - 15 - y, P.x - x) + Math.sin((b.c - w) * .12) * .42; eb({ x, y, vx: Math.cos(a) * 2.3 * spd(), vy: Math.sin(a) * 2.3 * spd(), sp: NB.i, r: 5 }); Snd.play('nade', .5, 1.7); } if (b.c > w + 80) rest(); },
+    slide() { b.fr = 2; const w = 56 * slow() | 0, to = b.side > 0 ? cam.x + Q.home : cam.x + VW - Q.home; if (b.c === 0) { b.warn = { y: flat - 22, h: 46, lo: 1 }; Snd.play('warn'); } if (b.c >= w) { b.warn = 0; if (b.c === w) Snd.play('roar', .8, 1.3); b.x -= b.side * 5; shake = Math.max(shake, 3); if (T % 2) bub(b.x + b.side * 60, flat - 6, 2, 1.4); if (Math.abs(P.x - b.x) < 60 && P.y > flat - 52) hurtP(1, -b.side); if (b.side > 0 ? b.x <= to : b.x >= to) { b.side *= -1; shake = 7; Snd.play('boom', .7); rest(); } } },
+    // 章魚博士
+    spit() { b.fr = b.c % 24 < 12 ? 1 : 0; const n = 3 + b.ph; if (b.c % 24 === 8 && b.c < n * 24) { const [x, y] = mouth(), i = b.c / 24 | 0; lob(Z.flask, x, y, clamp(i % 2 ? P.x + rnd(-70, 70) : P.x, cam.x + 16, cam.x + VW - 16), { pd: 1 }); Snd.play('cannon', .6, 1.4); } if (b.c > n * 24 + 20) rest(); },
+    tent() { const n = 3 + b.ph; if (b.c % 42 === 0 && b.c < n * 42) { b.sp.push({ x: P.x + P.vx * 14, t: 0, s: Z.tent }); Snd.play('alert', .8, .5); } if (b.c > n * 42 + 30) rest(); },
+    ring() { b.fr = 1; const w = 34 * slow() | 0, [x, y] = mouth(); if (b.c < w) charge(x, y); else if ((b.c - w) % 40 === 0 && (b.c - w) / 40 < b.ph + 1) { fan(x, y, 5 + ((b.c - w) / 40 & 1), .3, 1.8, NB.g); Snd.play('torp', 1, .7); } if (b.c > w + 40 * (b.ph + 1)) rest(); },
+    beam() { b.fr = 1; const lo = b.i % 2 === 0, w = 60 * slow() | 0, y = lo ? flat - 14 : flat - 40, [x, my] = mouth(); if (b.c === 0) b.dy = 0; b.dy += clamp((y - (flat - 34)) - b.dy, -1.2, 1.2); if (b.c < w) { charge(x, my); b.warn = b.c > 12 && { y, h: 18, lo }; } else if (b.c < w + 38) { b.warn = 0; if (b.c === w) Snd.play('beam', 1.4); b.beam = { y, r: 9, x }; shake = Math.max(shake, 4); const top = P.y - (P.tank ? VEH[TK.k].ph : P.cr ? 23 : 33); if (P.y > y - 7 && top < y + 7 && (x - P.x) * b.side > 0) hurtP(1, -b.side); } else rest(); },
+    move() { b.fr = 0; const to = b.side > 0 ? cam.x + Q.home : cam.x + VW - Q.home; if (b.c < 40) b.dy = -b.c * 2.2; else { b.x -= b.side * 3; if (b.c % 34 === 0) { const [x, y] = [b.x, b.y - 20]; eb({ k: 's', x, y, vx: 0, vy: 1, g: .05, r: 7, sp: Z.flask, mark: x, pd: 1, ro: .1 }); } if (b.side > 0 ? b.x <= to : b.x >= to) { b.side *= -1; rest(); } } },
+    // 熔岩巨人
+    fist() { b.fr = b.c % 60 < 30 ? 1 : 0; const n = 2 + b.ph; if (b.c % 58 === 0 && b.c < n * 58) { b.fist.push({ x: clamp(P.x + P.vx * 12, cam.x + 24, cam.x + VW - 150), t: 0 }); Snd.play('alert', .9, .5); } if (b.c > n * 58 + 30) rest(); },
+    rock() { b.fr = 1; const n = 6 + b.ph * 2; if (b.c === 0) Snd.play('roar', .8, .8); if (b.c > 26 && b.c % 12 === 0 && b.c < 28 + n * 12) { const [x, y] = mouth(); lob(Z.rock, x, y, b.c % 36 === 0 ? P.x : cam.x + 16 + rnd(VW - 160), { r: 8 }); Snd.play('cannon', .6, .8); } if (b.c > n * 12 + 70) rest(); },
+    fire() { b.fr = 1; const w = 36 * slow() | 0, [x, y] = mouth(); if (b.c < w) charge(x, y); else if ((b.c - w) % 36 === 0 && (b.c - w) / 36 < 2 + b.ph) { fan(x, y, (b.c - w) / 36 & 1 ? 4 : 5, .24, 1.9, NB.f, 6); Snd.play('jet', 1.4, .5); } if (b.c > w + 36 * (2 + b.ph)) rest(); },
+    hand() { const w = 54 * slow() | 0; if (b.c === 0) { b.warn = { y: flat - 30, h: 42, lo: 1 }; Snd.play('warn'); b.hn = 0; } if (b.c === w) { b.warn = 0; b.hand = { x: cam.x + VW - 60, y: flat - 32 }; Snd.play('roar', .7, 1.2); } if (b.hand) { const h = b.hand; h.x -= 4.4; shake = Math.max(shake, 2); if (T % 2) sparks(h.x + 44, h.y + 16, 2, '#ff8a2a'); if (Math.abs(P.x - h.x) < 40 && P.y > h.y - 12) hurtP(1, -1); if (h.x < cam.x - 60) { b.hand = null; if (b.ph > 1 && !b.hn) { b.hn = 1; b.c = 1; b.warn = { y: flat - 30, h: 42, lo: 1 }; Snd.play('warn'); return; } rest(); } } },
+    // 外星法老
+    bolt() { b.fr = 1; const w = 32 * slow() | 0, [x, y] = mouth(); if (b.c < w) charge(x, y); else if ((b.c - w) % 40 === 0 && (b.c - w) / 40 < 2 + b.ph) { fan(x, y, (b.c - w) / 40 & 1 ? 4 : 5, .26, 1.9, NB.c); Snd.play('laser', 1.2, .8); } if (b.c > w + 40 * (2 + b.ph)) rest(); },
+    pyr() { b.fr = 1; const wv = 1 + b.ph; if (b.c % 84 === 0 && b.c / 84 < wv) { const L = [{ x: P.x, t: 0 }], n = 2 + b.ph; for (let i = 0; i < n; i++) { const x = cam.x + 24 + (i + rnd(.2, .8)) * (VW - 48) / n; if (Math.abs(x - P.x) > 48) L.push({ x, t: 0 }); } b.th = L; Snd.play('warn'); } if (b.c > wv * 84) rest(); },
+    obel() { if (b.c % 9 === 0 && b.c < 9 * 9) { const i = b.c / 9, x = b.x - b.side * (74 + i * 52); if (x > cam.x + 8 && x < cam.x + VW - 8) b.sp.push({ x, t: 0, s: Z.obel }); if (i % 2 === 0) Snd.play('alert', .6, .6); } if (b.c > 170) { if (b.ph > 1 && !b.ob) { b.ob = 1; b.c = 0; return; } b.ob = 0; rest(); } },
+    swoop() { b.fr = 1; const w = 56 * slow() | 0, to = b.side > 0 ? cam.x + Q.home : cam.x + VW - Q.home; b.dy += clamp(-12 - b.dy, -1.5, 1.5); if (b.c === 0) { b.warn = { y: 134, h: 74, lo: 0 }; Snd.play('warn'); } if (b.c >= w) { b.warn = 0; b.x -= b.side * 5.2; if (T % 2) bub(b.x, b.y + 20, 2, 1.4); const top = P.y - (P.tank ? VEH[TK.k].ph : P.cr ? 21 : 33); if (Math.abs(P.x - b.x) < 34 && top < 172) hurtP(1, -b.side); if (b.side > 0 ? b.x <= to : b.x >= to) { b.side *= -1; rest(); } } },
+    call() {
+      b.fr = 1; if (b.c === 20) {
+        Snd.play('roar', .7, 1.3); const L = cam.x - 14, X = cam.x + VW + 14, n = EN.filter(e => !e.prop).length; if (n < 4) {
+          if (k === 'walrus') { spawn('pen', L, { lock: 1 }); if (b.ph > 1) spawn('nar', L - 20, { y: 120, lock: 1 }); } else if (k === 'octo') { spawn('drone', L, { y: 70, lock: 1 }); if (b.ph > 1) spawn('mut', L, { lock: 1 }); }
+          else if (k === 'golem') { spawn('mole', cam.x + VW * .18, { dig: 1, lock: 1 }); spawn(b.ph > 1 ? 'mole' : 'bat', cam.x + VW * .36, b.ph > 1 ? { dig: 1, lock: 1 } : { y: 60, lock: 1 }); }
+          else for (const [q, x] of [['anu', .2], [b.ph > 1 ? 'ali' : 'scab', .5]]) { const wx = cam.x + VW * x, e = spawn(q, wx, { lock: 1 }); e.st = 'scare'; e.c = 40; FX.push({ corpse: Z.coff, x: wx, y: 172, vx: 0, vy: -1.5, r: 0, vr: .05, t: 0, v: 1 }); boom(wx, 180, 'S', 0); }
+        } IT.push({ k: P.hp < D.hp && Math.random() < .5 ? 'F' : pick(['H', 'S', 'R', 'L', 'G']), x: cam.x + rnd(.2, .55) * VW, y: -10, vx: 0, vy: 0, t: 0, air: 1 });
+      } if (b.c > 60) rest();
+    },
+  };
+  b.step = () => {
+    b.t++; if (b.fl > 0) b.fl--; const h = home();
+    if (b.st === 'in') { if (Q.rise) { b.y -= 1.4; shake = Math.max(shake, 3); if (b.y <= Q.y) { b.y = Q.y; b.st = 'talk'; } } else { b.x -= 1.4; if (!Q.fly && b.t % 26 === 0) { shake = 4; Snd.play('land', 2, .5); } if (b.x <= h) { b.x = h; b.st = 'talk'; } } if (b.t === 12) Snd.play('roar'); if (b.st === 'talk') talk(Q.talk, () => { b.st = 'rest'; b.c = 44; b.act = 1; Snd.music('boss'); }); return; }
+    if (b.hp <= 0) { b.x += Math.sin(b.t * .9) * 1.2; if (Q.fly) b.y = Math.min(b.y + .3, 150); else b.y += Q.rise ? .5 : .08; return bossDeath(b, 150, stageClear); }
+    if (b.st === 'rest') { b.x += clamp(h - b.x, -1.2, 1.2); b.dy += clamp(-b.dy, -1.6, 1.6); if (--b.c <= 0) { const s = Q.seq[b.ph]; b.st = s[b.i++ % s.length]; b.c = -1; } } else if (b.st === 'rage') { if (b.c % 8 === 0) { shake = 6; bub(b.x, b.y - (Q.fly ? 0 : 60), 6, 3); } if (--b.c <= 0) rest(); } else { b.c++; A[b.st](); }
+    b.y = Q.y + b.dy + (Q.fly ? b.st === 'swoop' ? 0 : Math.sin(b.t * .035) * 10 : k === 'octo' ? Math.sin(b.t * .06) * 2 : 0);
+    if (b.t % 560 === 0 && P.w === 'P') IT.push({ k: pick(['H', 'S', 'R', 'L']), x: cam.x + rnd(.2, .6) * VW, y: -10, vx: 0, vy: 0, t: 0, air: 1 });
+    // 身體碰撞：撞到會被推開
+    if (b.st !== 'slide' && b.st !== 'swoop' && b.st !== 'move' && !P.dead) { const [tw, th] = Q.touch, dx = P.x - b.x, by = Q.fly ? b.y + 30 : b.y; if (Math.abs(dx) < tw && P.y > by - th && P.y - 30 < by) { hurtP(1, sgn(dx)); const to = b.x - b.side * (tw + 1); if (P.tank) TK.x = to; P.x = to; } }
+    for (const q of b.th) { q.t++; q.w = 44 * slow() | 0; if (q.t === q.w) { Snd.play('laser', 1.3, .6); flash = 2; flashC = '#dff'; shake = 5; } if (q.t >= q.w && q.t < q.w + 14 && Math.abs(P.x - q.x) < 13 + (P.tank ? 12 : 0)) hurtP(1, sgn(P.x - q.x)); } b.th = b.th.filter(q => q.t < q.w + 18);
+    for (const s of b.sp) { s.t++; s.w = 42 * slow() | 0; if (s.t === s.w) { Snd.play('boom', .6); shake = 5; gibs(s.x, flat - 2, 6, DEBRIS[k]); } if (s.t > s.w && s.t < s.w + 26 && Math.abs(P.x - s.x) < 15 + (P.tank ? 10 : 0) && P.y > flat - 84) hurtP(1, sgn(P.x - s.x)); } b.sp = b.sp.filter(s => s.t < s.w + 40);
+    for (const f of b.fist) { f.t++; f.w = 40 * slow() | 0; if (f.t < f.w - 12) f.x += clamp(P.x - f.x, -1.1, 1.1); if (f.t === f.w + 6) { shake = 10; Snd.play('boomL', .7); for (const s of [-1, 1]) eb({ x: f.x + s * 24, y: flat, vx: s * 2.3 * spd(), wv: 1, r: 10, sp: 'wave', lf: 46 }); gibs(f.x, flat - 2, 10, DEBRIS.golem); } if (f.t >= f.w && f.t < f.w + 16 && Math.abs(P.x - f.x) < 26 && P.y > (f.t < f.w + 6 ? 60 : flat - 70)) hurtP(1, sgn(P.x - f.x)); } b.fist = b.fist.filter(f => f.t < f.w + 46);
+    for (const p of b.pud) { p.t++; if (p.t > 10 && Math.abs(P.x - p.x) < 17 && P.y > flat - 5) hurtP(1, sgn(P.x - p.x)); } b.pud = b.pud.filter(p => p.t < 150);
+  };
+  b.draw = () => {
+    const C = cam.x, w = s => b.fl > 1 && b.fl & 2 || b.hp <= 0 && b.t & 4 ? tinted(s, '#fff', .55) : s, fl = b.side < 0;
+    for (const s of b.sp) { const q = s.t - s.w, up = q < 0 ? 0 : q < 5 ? q / 5 : q < 26 ? 1 : 1 - (q - 26) / 14; if (q < 0) { if (s.t & 4) { g.fillStyle = '#ff5140'; g.fillRect(s.x - C - 15, flat - 3, 30, 3); } g.fillStyle = '#fff'; g.fillRect(s.x - C + rnd(-14, 14), flat - 2 - rnd(8), 2, 2); } else { g.save(); g.beginPath(); g.rect(0, 0, VW, flat + 1); g.clip(); spr(g, s.s, s.x - C, flat + 2 + (1 - up) * 98); g.restore(); } }
+    for (const p of b.pud) { const X = p.x - C, a = Math.min(1, p.t / 10, (150 - p.t) / 20); g.globalAlpha = Math.max(0, a); g.fillStyle = '#1c8a3a'; g.fillRect(X - 19, flat - 2, 38, 4); g.fillStyle = '#7aff6a'; g.fillRect(X - 16, flat - 3, 32, 3); g.fillStyle = '#eaffd8'; for (let i = 0; i < 3; i++) g.fillRect(X - 12 + (i * 11 + p.t * .3) % 26, flat - 5 - (p.t * .4 + i * 5) % 9, 2, 2); g.globalAlpha = 1; }
+    if (Q.rise) { g.save(); g.beginPath(); g.rect(0, 0, VW, Q.y + 1); g.clip(); } spr(g, w(Z['boss' + b.fr] || Z.boss0), b.x - C, b.y + (b.st === 'rest' && !Q.fly ? Math.round(Math.sin(b.t * .05)) : 0), fl); if (Q.rise) g.restore();
+    for (const f of b.fist) { const X = f.x - C, q = f.t - f.w, y = q < 0 ? 30 + Math.sin(f.t * .4) * 2 : q < 6 ? 30 + q / 6 * (flat - 28) : q < 24 ? flat + 2 : flat + 2 - (q - 24) * 9; if (q < 6) { g.globalAlpha = .55; g.fillStyle = f.t & 4 ? '#ff5140' : '#ffb02a'; g.fillRect(X - 25, flat - 2, 50, 3); g.globalAlpha = 1; } spr(g, Z.fist, X, y); }
+    if (b.hand) spr(g, Z.hand, b.hand.x - C, b.hand.y);
+    for (const h of b.th) { const X = h.x - C, G = gy(h.x), y = Math.min(26, h.t * 2.4); if (h.t < h.w) { g.globalAlpha = .12 + h.t / h.w * .25; g.fillStyle = '#7af0ff'; g.fillRect(X - 12, y, 24, G - y); g.globalAlpha = 1; if (h.t & 4) g.fillRect(X - 12, G - 2, 24, 2); } else for (const [c, W] of [['#22a0c8', 24], ['#a8fbff', 15], ['#fff', 7]]) { g.fillStyle = c; g.fillRect(X - W / 2 + rnd(-1, 1), y, W, G - y); } spr(g, Z.pyr, X, y); }
+    if (b.beam) beamDraw(b, '#1ca050', '#8affa0'); if (b.warn) laneWarn(b);
+  };
+  return b;
+}
+function beamDraw(b, c1, c2) { const y = b.beam.y, r = b.beam.r + Math.sin(T * 1.3) * 1.5, X = b.beam.x - cam.x, x0 = b.side > 0 ? 0 : X, ww = b.side > 0 ? X : VW - X; g.fillStyle = c1; g.fillRect(x0, y - r, ww, r * 2); g.fillStyle = c2; g.fillRect(x0, y - r * .66, ww, r * 1.32); g.fillStyle = '#fff'; g.fillRect(x0, y - r * .3, ww, r * .6); for (let i = 0; i < 12; i++) g.fillRect(x0 + rnd(ww), y + rnd(-r, r) * 1.3, rnd(4, 14), 1); spr(g, S.boomS[2 + (T >> 1 & 1)], X, y); }
+function laneWarn(b) { const y = b.warn.y; if (T & 8) { g.globalAlpha = .28; g.fillStyle = '#ff3a3a'; g.fillRect(0, y - b.warn.h / 2, VW, b.warn.h); g.globalAlpha = 1; } g.fillStyle = '#ff5a4a'; for (let i = 0; i < VW / 26 + 1; i++) { const X = (i * 26 - T * b.side * 1.6) % (VW + 26), q = X < 0 ? X + VW + 26 : X; for (let k = 0; k < 5; k++) g.fillRect(q + (b.side > 0 ? k : 4 - k), y - k, 2, k * 2 + 1); } tip(b.warn.lo ? 'lo' : 'hi', b.warn.lo ? '低空攻擊！<b>跳起來並按住</b>噴射' : '高空攻擊！<b>按下</b>蹲低'); }

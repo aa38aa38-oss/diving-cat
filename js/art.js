@@ -2,9 +2,25 @@
 /* Gemini 生成的圖。畫布用 2 倍密度，所以圖檔的 2 點 = 遊戲裡的 1 格。缺圖時會自動退回程式畫的舊圖。 */
 const Art = { im: {}, ok: 0 };
 const ART = { cat: 'png', shrimp: 'png', coral0: 'png', coral1: 'png', coral2: 'png', kelp: 'png', barrel: 'png', box: 'png', ledge: 'png', tied: 'png', sci: 'png', items: 'png', catbig: 'png', face0: 'png', face1: 'png', face2: 'png', facedr: 'png', ground: 'png', coralsea: 'jpg', city: 'jpg', palace: 'jpg', groundc: 'png', groundp: 'png', catH: 'png', catS: 'png', catR: 'png', catL: 'png', catE: 'png', food: 'png', foes: 'png', dragon: 'png', hermit: 'png', props: 'png', scene: 'png', fx: 'png', crates: 'png', ending: 'jpg', story0: 'jpg', story1: 'jpg', story2: 'jpg', story3: 'jpg' };
+const getArt = (k, ext) => Art.im[k] ? Promise.resolve(1) : new Promise(r => { const i = new Image(); i.onload = () => { Art.im[k] = i; r(1); }; i.onerror = () => r(0); i.src = `art/${k}.${ext}`; });
+/* 第二到第五關的圖等到要玩時才載入，開場比較快 */
+const START = { 1: { bgIce: 'jpg', grIce: 'png', s2: 'png', veh: 'png' }, 2: { bgTrench: 'jpg', bgLab: 'jpg', grTrench: 'png', grLab: 'png', s3: 'png', veh: 'png' }, 3: { bgCore: 'jpg', grCore: 'png', s4: 'png', veh: 'png' }, 4: { bgRuin: 'jpg', grRuin: 'png', s5: 'png', veh: 'png' } };
+function loadStageArt(n, tick = () => {}) {
+  const q = START[n]; if (!q) return Promise.resolve(true); if (!Art.ok) return Promise.resolve(false); const ks = Object.keys(q); let i = 0;
+  return Promise.all(ks.map(k => getArt(k, q[k]).then(ok => { tick(++i / ks.length); return ok; }))).then(a => { if (!a.every(Boolean)) return false; applyStage(n + 1); return true; });
+}
+const AT = (k, n) => { const [x, y, w, h, ax, ay] = ATL[k][n]; return cut(Art.im[k], x, y, w, h, ax, ay); };
+const EN_ART = { pen: 2, wal: 2, nar: 2, cyb: 3, mut: 3, drone: 3, ang: 3, eel: 3, squ: 3, mole: 4, sala: 4, bat: 4, anu: 5, ali: 5, ufo: 5, scab: 5 };
+const BOSS_FACE = { walrus: [2, 'boss0', 6, 42, 170], octo: [3, 'boss0', 66, 78, 178], golem: [4, 'boss0', 78, 22, 124], phar: [5, 'boss1', 62, 0, 100] };
+function applyStage(z) {
+  if (!S.v) { S.v = {}; for (const k of ['sub', 'drill', 'ufoP']) S.v[k] = [AT('veh', k), AT('veh', k + 'E')]; } if (S.z[z]) return; const q = S.z[z] = {}, A = ATL['s' + z]; for (const n in A) q[n] = AT('s' + z, n);
+  for (const k in EN_ART) if (EN_ART[k] === z) { const w0 = q[k + '0'] || q[k], w1 = q[k + '1'] || w0; S.en[k] = { w: [w0, w1], a: q[k + 'A'] || w0, h: q[k + 'H'] || w0 }; }
+  for (const k in BOSS_FACE) { const [b, n, x, y, d] = BOSS_FACE[k]; if (b !== z) continue; const c = document.createElement('canvas'), a = A[n]; c.width = c.height = 102; c.getContext('2d').drawImage(Art.im['s' + z], a[0] + x, a[1] + y, d, Math.min(d, a[3] - y), 0, 0, 102, 102 * Math.min(d, a[3] - y) / d); S.bf[k] = { c, w: 102, h: 102, ax: 51, ay: 51 }; }
+}
+S.z = {}; S.en = {}; S.bf = {};
 function loadArt(tick) {
   const names = Object.keys(ART); let n = 0;
-  return Promise.all(names.map(k => new Promise(r => { const i = new Image(), end = ok => { if (ok) Art.im[k] = i; tick(++n / names.length); r(); }; i.onload = () => end(1); i.onerror = () => end(0); i.src = `art/${k}.${ART[k]}`; }))).then(() => { Art.ok = names.every(k => Art.im[k]) ? 1 : 0; });
+  return Promise.all(names.map(k => getArt(k, ART[k]).then(() => tick(++n / names.length)))).then(() => { Art.ok = names.every(k => Art.im[k]) ? 1 : 0; });
 }
 // 從圖集切一格；ax/ay 是腳底位置（圖檔像素）
 function cut(im, x, y, w, h, ax, ay, k = 2, kx) { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, x, y, w, h, 0, 0, w, h); return { c, w: w / k, h: h / k, ax: ax / k, ay: ay / k }; }
@@ -22,7 +38,7 @@ function applyArt() {
   const face = k => cut(A[k], 0, 0, 102, 102, 51, 51, 1); S.catPort = [face('face0'), face('face1'), face('face2')]; S.drPort = S.drPortR = face('facedr'); S.catBig = whole('catbig');
   const q = SHEET.sci, s = i => cut(A.sci, i * q[0], 0, q[0], q[1], q[2], q[3]); S.pow.free = [s(0), s(1)]; S.pow.salute = s(2); S.pow.cheer = s(3);
   const u = SHEET.items, v = i => cut(A.items, i * u[0], 0, u[0], u[1], u[2], u[3]); S.can = v(0); const coin = v(1); S.coin = [1, .7, .2, .7].map(k => { const c = document.createElement('canvas'); c.width = coin.c.width; c.height = coin.c.height; const w = c.width * k; c.getContext('2d').drawImage(coin.c, (c.width - w) / 2, 0, w, c.height); return Object.assign({}, coin, { c }); }); S.pearl = [v(2), v(2)]; for (const k of [...S.coin, ...S.pearl]) k.ay = k.h / 2 + 2;
-  const AT = (k, n) => { const [x, y, w, h, ax, ay] = ATL[k][n]; return cut(A[k], x, y, w, h, ax, ay); }, F = n => AT('foes', n), H = n => AT('hermit', n), Q = n => AT('props', n), Z = n => AT('scene', n);
+  const F = n => AT('foes', n), H = n => AT('hermit', n), Q = n => AT('props', n), Z = n => AT('scene', n);
   S.catW = {}; for (const w of 'HSRL') S.catW[w] = Array.from({ length: 40 }, (_, i) => cut(A['cat' + w], i % 4 * 117, (i >> 2) * 102, 117, 102, 58, 98));
   S.catE = Array.from({ length: 40 }, (_, i) => cut(A.catE, i % 4 * 117, (i >> 2) * 102, 117, 102, 58, 98)); S.food = [0, 1, 2].map(i => AT('food', 'f' + i)); S.bone = AT('food', 'bone');
   // 敵人

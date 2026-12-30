@@ -12,7 +12,7 @@ const DIFF = [
 ];
 let dsel = clamp(+(localStorage.getItem('dc_diff') ?? 1), 0, 2);
 const WPN = { P: { n: '手槍', cd: 9, len: 17 }, H: { n: '重機槍', cd: 4, len: 25, am: 160 }, S: { n: '散彈槍', cd: 25, len: 23, am: 26 }, R: { n: '追蹤魚雷', cd: 21, len: 24, am: 26 }, L: { n: '電鰻雷射', cd: 2, len: 24, am: 220 } };
-let M = 'title', T = 0, P, K = {}, Kp = {}, cam, EN, BU, EB, GR_, IT, FX, PT, PO, TK, LK, BS, st, spawnI, lockI, shake = 0, stop = 0, flash = 0, flashC = '#fff', score = 0, D = DIFF[1], tipSeen = {}, going = 0, endT = 0, ambient = [], FI = [], fishT = 0;
+let M = 'title', T = 0, P, K = {}, Kp = {}, cam, EN, BU, EB, GR_, IT, FX, PT, PO, TK, LK, BS, st, spawnI, lockI, shake = 0, stop = 0, flash = 0, flashC = '#fff', score = 0, D = DIFF[1], tipSeen = {}, going = 0, endT = 0, ambient = [], FI = [], fishT = 0, cur = 0, carry = null;
 
 /* ───────── 輸入：按鍵有緩衝，稍微早按也算 ───────── */
 const KEY = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', KeyJ: 'fire', KeyZ: 'fire', KeyK: 'jump', KeyX: 'jump', Space: 'jump', KeyL: 'nade', KeyC: 'nade' };
@@ -23,7 +23,7 @@ addEventListener('keydown', e => {
   const k = KEY[e.code]; if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return;
   if (k) { e.preventDefault(); if (!e.repeat) press(k); }
   if (e.repeat) return;
-  if (M === 'title' && (e.code === 'Enter' || k === 'fire' || k === 'jump')) startGame(); else if (TALK && (k === 'fire' || k === 'jump' || e.code === 'Enter')) talkNext();
+  if (M === 'map') return mapKey(k); if (M === 'title' && (e.code === 'Enter' || k === 'fire' || k === 'jump')) startGame(); else if (TALK && (k === 'fire' || k === 'jump' || e.code === 'Enter')) talkNext();
 });
 addEventListener('keyup', e => { const k = KEY[e.code]; if (k) K[k] = 0; });
 addEventListener('blur', () => { K = {}; if (M === 'play') togglePause(true); });
@@ -64,7 +64,7 @@ function fit() {
 /* ───────── 訊息 ───────── */
 let popT; function pop(t) { const e = $('pop'); e.textContent = t; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
 function tip(k, desk, touch) { if (tipSeen[k]) return; tipSeen[k] = 1; const e = $('tip'); e.innerHTML = TOUCH ? touch || desk : desk; e.classList.add('on'); clearTimeout(popT); popT = setTimeout(() => e.classList.remove('on'), 4200); }
-let TALK = null; const FACE = { cat: ['潛水貓', () => S.catPort[1]], catX: ['潛水貓', () => S.catPort[2]], cat0: ['潛水貓', () => S.catPort[0]], dr: ['水龍王', () => S.drPort], drR: ['水龍王', () => S.drPortR], sci: ['科學家', () => S.pow.salute], herm: ['砲艦蟹', () => S.hFace || S.crab.atk], tv: ['緊急廣播', null], sm: ['小水龍', () => S.drSmall[0]] };
+let TALK = null; const FACE = { cat: ['潛水貓', () => S.catPort[1]], catX: ['潛水貓', () => S.catPort[2]], cat0: ['潛水貓', () => S.catPort[0]], dr: ['水龍王', () => S.drPort], drR: ['水龍王', () => S.drPortR], sci: ['科學家', () => S.pow.salute], herm: ['砲艦蟹', () => S.hFace || S.crab.atk], walrus: ['冰甲海象王', () => S.bf.walrus], octo: ['生化章魚博士', () => S.bf.octo], golem: ['熔岩巨人', () => S.bf.golem], phar: ['外星法老', () => S.bf.phar], tv: ['緊急廣播', null], sm: ['小水龍', () => S.drSmall[0]] };
 function talk(lines, cb) { TALK = { lines, i: -1, cb, n: 0 }; K = {}; $('talk').hidden = false; $('talk').classList.toggle('up', M === 'play'); $('talk').classList.toggle('card', M === 'story' && !!Art.ok); $('tip').classList.remove('on'); $('hud').style.opacity = 0; talkNext(); }
 function talkNext() {
   const t = TALK; if (!t) return; if (t.i >= 0 && t.n < t.lines[t.i][1].length) { t.n = 999; $('said').textContent = t.lines[t.i][1]; return; }
@@ -76,27 +76,49 @@ function talkNext() {
 function reset() {
   D = DIFF[dsel]; score = 0; cam = { x: 0, y: 0, min: 0, max: LEVEL - VW }; EN = []; BU = []; EB = []; GR_ = []; IT = []; FX = []; PT = []; PO = []; FI = []; fishT = 40; TK = null; LK = null; BS = null; spawnI = 0; lockI = 0; going = 0; shake = stop = flash = 0;
   st = { rk: D.rk, kills: 0, shots: 0, combo: 0, comboT: 0, bestC: 0, pows: 0, hurt: 0, deaths: 0, conts: 0, t: 0, pity: 0, scene: 0, fireT: 0 };
-  P = { x: TOUCH ? Math.min(165, VW * .37) : 60, y: -20, vx: 0, vy: 1, f: 1, ang: 0, w: 'P', am: 0, cd: 0, nd: 10, hp: D.hp, lives: D.lives, inv: 150, fuel: 48, gnd: 0, coy: 0, run: 0, cr: 0, claw: 0, rec: 0, dead: 0, tank: 0, jet: 0, sq: 0, mz: 0, drop: 0, beam: 0, eat: 0, ate: 0 };
+  P = { ray: 0, sa: 0, x: TOUCH ? Math.min(165, VW * .37) : 60, y: -20, vx: 0, vy: 1, f: 1, ang: 0, w: 'P', am: 0, cd: 0, nd: 10, hp: D.hp, lives: D.lives, inv: 150, fuel: 48, gnd: 0, coy: 0, run: 0, cr: 0, claw: 0, rec: 0, dead: 0, tank: 0, jet: 0, sq: 0, mz: 0, drop: 0, beam: 0, eat: 0, ate: 0 };
   ambient = Array.from({ length: 14 }, (_, i) => ({ x: rnd(VW), y: rnd(30, 170), v: rnd(.15, .6) * (i & 1 ? 1 : -1), k: i % 3, p: rnd(6) }));
 }
-function show(m) { M = m; $('menu').hidden = m !== 'title'; $('hud').hidden = !(m === 'play' || m === 'pause'); $('tools').hidden = m === 'title'; $('skip').hidden = m !== 'story'; $('pause').hidden = m !== 'play' && m !== 'pause'; if (m !== 'pause' && m !== 'cont' && m !== 'res') $('over').hidden = true; if (m !== 'play') { K = {}; } fit(); }
+function show(m) { M = m; $('menu').hidden = m !== 'title'; $('map').hidden = m !== 'map'; $('load').hidden = m !== 'load'; $('hud').hidden = !(m === 'play' || m === 'pause'); $('tools').hidden = m === 'title' || m === 'load' || m === 'map'; $('skip').hidden = m !== 'story'; $('pause').hidden = m !== 'play' && m !== 'pause'; if (m !== 'pause' && m !== 'cont' && m !== 'res') $('over').hidden = true; if (m !== 'play') { K = {}; } fit(); }
 function title() { reset(); show('title'); Snd.music('title'); menuUI(); }
-function menuUI() { [...$('diff').children].forEach((b, i) => b.classList.toggle('on', i === dsel)); $('dtext').textContent = DIFF[dsel].t; const b = +localStorage.getItem('dc_best' + dsel) || 0, p = +localStorage.getItem('dc_prog' + dsel) || 0; $('best').textContent = b ? `最高分 ${b.toLocaleString()}　最遠 ${p}%` : ''; }
+function menuUI() { [...$('diff').children].forEach((b, i) => b.classList.toggle('on', i === dsel)); $('dtext').textContent = DIFF[dsel].t; const c = cleared(), b = STAGES.reduce((a, _, i) => a + (+localStorage.getItem(`dc_s${i}_${dsel}`) || 0), 0); $('best').textContent = c || b ? `已打通 ${c}／6 片海域${b ? '　總分 ' + b.toLocaleString() : ''}` : ''; $('start').textContent = c ? '選擇海域' : '出擊'; }
+// 打通幾關（三種難度共用）。舊版打到第二段的玩家，直接開放第二關
+const cleared = () => +(localStorage.getItem('dc_clear') ?? ([0, 1, 2].some(d => +localStorage.getItem('dc_prog' + d) > 54) ? 1 : 0)) || 0;
 [...$('diff').children].forEach((b, i) => b.onclick = () => { dsel = i; localStorage.setItem('dc_diff', i); Snd.play('ui'); menuUI(); });
-$('start').onclick = () => startGame(); $('story').onclick = () => startGame(1); $('mute').onclick = () => muteBtn(); $('pause').onclick = () => togglePause(); $('skip').onclick = () => { TALK = null; $('talk').hidden = true; $('hud').style.opacity = 1; begin(); };
+$('start').onclick = () => startGame(); $('story').onclick = () => startGame(1); $('mute').onclick = () => muteBtn(); $('pause').onclick = () => togglePause(); $('skip').onclick = () => { TALK = null; $('talk').hidden = true; $('hud').style.opacity = 1; const s = SKIP; SKIP = null; s ? s() : goStage(0); }; let SKIP = null;
 function muteBtn() { $('mute').textContent = Snd.toggle() ? '靜音' : '音效'; } $('mute').textContent = Snd.muted ? '靜音' : '音效';
 function startGame(again) {
-  Snd.play('weapon'); reset(); if (!again && localStorage.getItem('dc_story2')) return begin(); show('story');
-  talk([['dr', '三千年了……是誰在朕的頭頂倒垃圾！', 0], ['tv', '全球海面急速上升！水龍王宣布：三天內消滅全人類！', 1], ['cat', '人類沒了，誰來開罐頭？', 2], ['cat', '本喵最討厭碰水……但今天，破例。', 3]], begin);
+  Snd.play('weapon'); if (!again && cleared()) return showMap(); reset(); if (!again && localStorage.getItem('dc_story2')) return goStage(0); show('story');
+  const go = () => { localStorage.setItem('dc_story2', '1'); cleared() ? showMap() : goStage(0); }; SKIP = go;
+  talk([['dr', '三千年了……是誰在朕的頭頂倒垃圾！', 0], ['tv', '全球海面急速上升！水龍王宣布：三天內消滅全人類！', 1], ['cat', '人類沒了，誰來開罐頭？', 2], ['cat', '本喵最討厭碰水……但今天，破例。', 3]], go);
 }
-function begin() { localStorage.setItem('dc_story2', '1'); reset(); hs = ''; hudCombo(); $('tip').classList.remove('on'); $('boss').hidden = true; show('play'); Snd.music('level'); Snd.play('splash'); pop('任務開始！'); setTimeout(() => M === 'play' && tip('mv', '<b>方向鍵</b>移動　<b>J</b> 射擊　<b>K</b> 跳躍', '左邊搖桿移動，右邊<b>射擊</b>和<b>跳躍</b>'), 900); }
-function togglePause(force) { if (M === 'play' && !(TALK && force)) { if (TALK) return; show('pause'); panel('暫停', '', '繼續', () => show('play'), '回主選單', title); } else if (M === 'pause' && !force) show('play'); }
+/* 選關：打通一關就開下一關 */
+function showMap(sel) {
+  show('map'); Snd.music('title'); const c = cleared(), box = $('cells'); box.innerHTML = ''; $('mapd').textContent = DIFF[dsel].n + '難度';
+  STAGES.forEach((s, i) => { const b = document.createElement('button'), rk = localStorage.getItem(`dc_r${i}_${dsel}`), lock = i > c; b.disabled = lock; b.className = lock ? 'lock' : i === Math.min(c, 5) ? 'next' : ''; b.innerHTML = `<b>${i + 1} ${s.n}</b><small>${lock ? '尚未解鎖' : rk ? '評價 ' + rk : i < c ? '已打通' : '出擊！'}</small>`; b.onclick = () => { Snd.play('weapon'); goStage(i); }; box.append(b); });
+  box.children[Math.min(sel ?? c, c, 5)].focus({ preventScroll: true });
+}
+function mapKey(k) { const bs = [...$('cells').children], i = Math.max(0, bs.indexOf(document.activeElement)), to = i + ({ l: -1, r: 1, u: -3, d: 3 }[k] || 0); if (k === 'fire' || k === 'jump') return bs[i].click(); if (bs[to] && !bs[to].disabled) { bs[to].focus({ preventScroll: true }); Snd.play('ui', .5); } }
+$('mback').onclick = () => { Snd.play('ui'); title(); };
+let goN = 0; function goStage(n, keep) { // 載入那一關的圖，再開始
+  const id = ++goN; carry = keep || null; $('lbar').style.transform = 'scaleX(0)'; $('lname').textContent = STAGES[n].full; show('load');
+  return loadStageArt(n, p => { $('lbar').style.transform = `scaleX(${p})`; }).then(ok => new Promise(r => setTimeout(() => r(ok), 30))).then(ok => {
+    if (id !== goN) return; if (!ok) { show('cont'); return panel('圖片沒有載入完成', '請確認網路後再試一次。', '再試一次', () => goStage(n, keep), '選關地圖', () => showMap()); }
+    cur = n; setStage(n); begin(); if (START[n + 1] && Art.ok) setTimeout(() => { for (const k in START[n + 1]) getArt(k, START[n + 1][k]); }, 6000); // 玩的時候先偷偷載下一關
+  });
+}
+function begin() {
+  reset(); if (carry) { P.w = carry.w; P.am = carry.am; P.nd = Math.max(10, carry.nd); P.lives = Math.max(D.lives, carry.lives); } else if (cur) { P.w = 'H'; P.am = 160; }
+  hs = ''; hudCombo(); $('tip').classList.remove('on'); $('boss').hidden = true; show('play'); Snd.music('level'); Snd.play('splash'); pop(STG.full);
+  const it = STG.intro, me = st; if (it) setTimeout(() => { if (M === 'play' && !TALK && st === me && st.t < 200) talk(it, () => pop('任務開始！')); }, 1100); else setTimeout(() => M === 'play' && tip('mv', '<b>方向鍵</b>移動　<b>J</b> 射擊　<b>K</b> 跳躍', '左邊搖桿移動，右邊<b>射擊</b>和<b>跳躍</b>'), 900);
+}
+function togglePause(force) { if (M === 'play' && !(TALK && force)) { if (TALK) return; show('pause'); panel('暫停', '', '繼續', () => show('play'), '選關地圖', () => showMap(cur)); } else if (M === 'pause' && !force) show('play'); }
 function panel(t, html, a, fa, b, fb) { $('ot').textContent = t; $('obody').innerHTML = html; $('o1').textContent = a; $('o1').onclick = () => { Snd.play('ui'); fa(); }; $('o2').textContent = b; $('o2').onclick = () => { Snd.play('ui'); fb(); }; $('over').hidden = false; }
-const prog = () => Math.min(99, Math.round((P.x) / 5890 * (BS && BS.k === 'dragon' ? 92 : 90) + (BS && BS.k === 'dragon' ? (1 - BS.hp / BS.max) * 8 : 0)));
-function saveBest(p) { const b = 'dc_best' + dsel, q = 'dc_prog' + dsel, nb = score > (+localStorage.getItem(b) || 0); if (nb) localStorage.setItem(b, score); if (p > (+localStorage.getItem(q) || 0)) localStorage.setItem(q, p); return nb; }
+const prog = () => Math.min(99, Math.round(P.x / LOCKS[LOCKS.length - 1].x * (BS ? 88 : 92) + (BS ? (1 - BS.hp / BS.max) * 11 : 0)));
+function saveBest() { const b = `dc_s${cur}_${dsel}`, nb = score > (+localStorage.getItem(b) || 0); if (nb) localStorage.setItem(b, score); return nb; }
 function gameOver() {
-  const p = prog(), nb = saveBest(p); show('cont'); const left = BS && BS.k === 'dragon' ? `水龍王只剩 ${Math.ceil(BS.hp / BS.max * 100)}% 血了！` : p > 55 ? '龍宮就在前面了！' : p > 25 ? '砲艦蟹正在前面等你！' : '貓有九條命，再來！';
-  panel('潛水貓倒下了', `前進 ${p}%<div class="bar"><i style="width:${p}%"></i></div>${left}<br>分數 ${score.toLocaleString()}${nb ? '　新紀錄！' : ''}`, '原地接關', () => { st.conts++; score = 0; P.lives = D.lives; st.rk = D.lo; show('play'); respawn(); P.w = 'H'; P.am = 160; }, '回主選單', title);
+  const p = prog(); show('cont'); const left = BS ? `${BS.n}只剩 ${Math.ceil(BS.hp / BS.max * 100)}% 血了！` : p > 55 ? STG.hint : '貓有九條命，再來！';
+  panel('潛水貓倒下了', `${STG.full}　前進 ${p}%<div class="bar"><i style="width:${p}%"></i></div>${left}<br>分數 ${score.toLocaleString()}`, '原地接關', () => { st.conts++; score = 0; P.lives = D.lives; st.rk = D.lo; show('play'); respawn(); P.w = 'H'; P.am = 160; }, '選關地圖', () => showMap(cur));
 }
 /* ───────── 工具 ───────── */
 function bub(x, y, n = 1, sp = .5) { for (let i = 0; i < n; i++) if (PT.length < 260) PT.push({ k: 'b', x, y, vx: rnd(-sp, sp), vy: rnd(-sp, sp * .3), s: rnd(3.4) | 0, l: rnd(40, 100), p: rnd(6) }); }
@@ -115,7 +137,7 @@ const inView = (x, m = 20) => x > cam.x - m && x < cam.x + VW + m;
 /* ───────── 玩家 ───────── */
 function hurtP(d = 1, fx = 0) {
   if (P.inv > 0 || P.dead || TALK || M !== 'play' || st.won) return false;
-  if (P.tank) { TK.hp -= d; P.inv = 34; TK.fl = 6; shake = 6; Snd.play('clink'); sparks(TK.x, TK.y - 24, 10); if (TK.hp <= 0) { boom(TK.x, TK.y - 20, 'L'); exitTank(1); TK = null; P.inv = D.inv + 30; pop('坦克報銷！'); } return true; }
+  if (P.tank) { TK.hp -= d; P.inv = 34; TK.fl = 6; shake = 6; Snd.play('clink'); sparks(TK.x, TK.y - 24, 10); if (TK.hp <= 0) { const n = VEH[TK.k].n; boom(TK.x, TK.y - 20, 'L'); exitTank(1); TK = null; P.inv = D.inv + 30; pop(n + '報銷！'); } return true; }
   P.hp -= d; st.hurt++; st.combo = 0; st.rk = clamp(st.rk - .13, D.lo, D.hi); flash = 5; flashC = '#ff3a3a'; shake = 6; stop = 6;
   if (P.hp <= 0) { P.dead = 1; P.vy = -3; P.vx = -P.f * 1.2; P.gnd = 0; P.beam = 0; Snd.play('die'); st.deaths++; st.rk = clamp(st.rk - .22, D.lo, D.hi); bub(P.x, P.y - 20, 14, 1.6); }
   else { P.inv = D.inv; P.vy = -2; P.vx = (fx || -P.f) * 1.8; Snd.play('hurt'); bub(P.x, P.y - 20, 6, 1.2); if (P.hp === 1) st.pity += 5; }
@@ -125,8 +147,8 @@ const pit = x => gy(x) > 260;
 function safeX() { for (let i = 0; i < 80 && (pit(P.x) || pit(P.x + 34) || pit(P.x - 14)); i++) P.x -= 4; if (P.x < cam.x + 14) { P.x = cam.x + 14; while (pit(P.x) || pit(P.x - 14)) P.x += 4; } }
 function respawn() { P.dead = 0; P.hp = D.hp; P.inv = 190; P.w = 'P'; P.am = 0; P.nd = Math.max(P.nd, 10); P.vx = 0; P.vy = 1; P.gnd = 0; P.x = clamp(P.x, cam.x + 40, cam.x + VW - 60); safeX(); P.y = -16; EB = EB.filter(b => Math.abs(b.x - P.x) > 90); Snd.play('meow'); }
 function giveW(w) { P.sq = 6; if (w === 'G') { P.nd += 10; pop('手雷＋10'); Snd.play('pick'); return; } if (w === 'F') { if (P.hp < D.hp) { P.hp = Math.min(D.hp, P.hp + 2); pop('鮮魚補血！'); } else add(1000, P.x, P.y - 40); if (P.tank) TK.hp = Math.min(TK.max, TK.hp + 3); Snd.play('pick'); return; } if (w === 'U') { P.lives++; pop('多一條命！'); Snd.play('win'); return; } P.am = (P.w === w ? Math.min(P.am, WPN[w].am) : 0) + WPN[w].am; P.w = w; pop(WPN[w].n + '！'); Snd.play('weapon'); }
-function enterTank() { P.tank = 1; TK.gnd = 0; P.inv = Math.max(P.inv, 40); Snd.play('weapon'); pop('潛水坦克！'); tip('tk', '<b>J</b> 機砲　<b>L</b> 主砲　<b>下＋K</b> 離開坦克', '<b>射擊</b>機砲，<b>手雷</b>發射主砲，<b>下＋跳躍</b>離開'); }
-function exitTank(force) { P.tank = 0; P.x = TK.x; P.y = TK.y - 38; P.vy = -3.4; P.vx = 0; P.gnd = 0; P.nt = 50; P.inv = Math.max(P.inv, 40); }
+function enterTank() { const v = VEH[TK.k]; P.tank = 1; TK.gnd = 0; TK.vx = TK.vy = 0; P.inv = Math.max(P.inv, 40); Snd.play('weapon'); pop(v.pop); tip('tk' + TK.k, ...v.tip); }
+function exitTank(force) { P.tank = 0; P.x = TK.x; P.y = TK.y - (VEH[TK.k].fly ? 12 : 38); P.vy = -3.4; P.vx = 0; P.gnd = 0; P.nt = 50; P.fuel = 48; P.inv = Math.max(P.inv, 40); TK.away = 1; TK.ray = TK.ram = 0; TK.rot = 0; }
 // 目前的瞄準動作：0 平舉 1 斜上 2 朝上 4 蹲 5 空中朝下
 function aimPose() { const a = P.ang; return a < -1.15 ? 2 : a < -.3 ? 1 : a > .3 && !P.gnd ? 5 : P.cr ? 4 : 0; }
 function muzzle() { if (Art.ok) { const [x, y] = POSE[aimPose()]; return [P.x + P.f * x, P.y + y + P.bob, P.ang]; } const a = P.ang, L = WPN[P.w].len, sy = P.y - 17 + (P.cr ? 5 : 0) + P.bob; return [P.x + P.f * (1 + Math.cos(a) * L), sy - 2 + Math.sin(a) * L, a]; }
@@ -145,7 +167,7 @@ function playerStep() {
   if (P.dead) { P.dead++; P.vy += .07; P.x += P.vx * .5; P.y = Math.min(P.y + P.vy, gy(P.x) > 260 ? 330 : gy(P.x)); if (P.dead > 105) { if (--P.lives <= 0) { P.lives = 0; gameOver(); } else respawn(); } return; }
   if (P.inv > 0) P.inv--; if (P.cd > 0) P.cd--; if (P.rec > 0) P.rec--; if (P.mz > 0) P.mz--; if (P.claw > 0) P.claw--; if (P.drop > 0) P.drop--; if (P.nt > 0) P.nt--; if (P.beam > 0) P.beam--; if (P.sq > 0) P.sq--; if (st.fireT > 0) st.fireT--; if (P.ncd > 0) P.ncd--;
   const dir = K.l && K.r ? (lastH === 'l' ? -1 : 1) : (K.r ? 1 : 0) - (K.l ? 1 : 0); P.bob = 0; // 左右同時按：後按的優先
-  if (P.tank) return tankStep(dir);
+  if (P.tank) return VEH[TK.k].fly ? flyStep(dir) : tankStep(dir); if (TK) parkStep(); if (P.tank) return;
   P.cr = K.d && P.gnd && !K.u; const mx = P.cr ? .75 : 1.85, ac = P.gnd ? .3 : .2;
   if (dir) { P.vx = clamp(P.vx + dir * ac, -Math.max(mx, Math.abs(P.vx) - .1), Math.max(mx, Math.abs(P.vx) - .1)); P.f = dir; } else P.vx *= P.gnd ? .7 : .93; if (Math.abs(P.vx) < .06) P.vx = 0;
   // 瞄準
@@ -163,26 +185,27 @@ function playerStep() {
   if (K.fire && P.cd <= 0) { const n = targets().find(e => e.me && Math.abs(e.y - P.y) < 26 && (e.x - P.x) * P.f > -8 && Math.abs(e.x - P.x) < e.w / 2 + 17); if (n && P.claw <= 0 && Math.abs(P.ang) < .5) { P.claw = 14; P.cd = 15; hitE(n, 5, n.x - P.f * 4, n.y - n.h * .6, P.f, 'c'); Snd.play('claw'); stop = 3; } else fire(); }
   if (Kp.nade > 0 && P.nd > 0 && !(P.ncd > 0)) { Kp.nade = 0; P.nd--; P.ncd = 16; P.rec = 5; Snd.play('nade'); GR_.push({ x: P.x + P.f * 8, y: P.y - 26, vx: P.f * 2.4 + P.vx * .5, vy: K.u ? -3.8 : -2.5, t: 0 }); }
   // 坦克、人質、道具
-  if (TK && !P.nt && Math.abs(P.x - TK.x) < 24 && ((P.vy > 0 && P.y > TK.y - 44 && P.y < TK.y - 20) || (P.y > TK.y - 20 && K.d))) enterTank();
+  if (TK && !VEH[TK.k].fly && Math.abs(P.x - TK.x) < 70) tip('board', '跳到車上，或在車旁按<b>下</b>，就能駕駛！', '跳到車上，或在車旁把搖桿往<b>下</b>拉，就能駕駛！');
+  if (TK && !VEH[TK.k].fly && !P.nt && Math.abs(P.x - TK.x) < 24 && ((P.vy > 0 && P.y > TK.y - 44 && P.y < TK.y - 20) || (P.y > TK.y - 20 && K.d))) enterTank();
 }
 function tankStep(dir) {
-  const t = TK; t.vx = clamp(t.vx + dir * .12, -1.5, 1.5); if (!dir) t.vx *= .85; if (dir) P.f = dir; let ta = 0; if (K.u) ta = dir ? -PI / 4 : -PI / 2; P.ang += (ta - P.ang) * .2;
+  const t = TK, dr = t.k === 'drill'; t.vx = clamp(t.vx + dir * .12, -1.5, 1.5); if (!dir) t.vx *= .85; if (dir) P.f = dir; let ta = 0; if (K.u) ta = dir ? -PI / 4 : -PI / 2; P.ang += (ta - P.ang) * .2;
   if (Kp.jump > 0 && t.gnd) { Kp.jump = 0; if (K.d) return exitTank(); t.vy = -4.4; t.gnd = 0; Snd.play('jump'); } if (!t.gnd && K.jump && t.vy > -1 && t.vy < 1.4) t.vy -= .1;
-  if (phys(t, .16, 3)) { shake = 3; bub(t.x, t.y, 8, 1.2); } t.x = clamp(t.x, cam.x + 30, cam.x + VW - 32); t.tr = (t.tr || 0) + t.vx; P.x = t.x; P.y = t.y - 6; P.gnd = t.gnd; P.cr = 0; if (t.cd > 0) t.cd--; if (t.fl > 0) t.fl--;
-  if (t.y > 285) { exitTank(1); P.y = 60; TK = null; return; }
-  const mx = t.x + P.f * (4 + Math.cos(P.ang) * 22), my = t.y - 32 + Math.sin(P.ang) * 22;
+  if (phys(t, .16, 3)) { shake = 3; bub(t.x, t.y, 8, 1.2); } t.x = clamp(t.x, cam.x + 30, Math.min(cam.x + VW - 32, LEVEL - 34)); if (dr) drillStep(); t.tr = (t.tr || 0) + t.vx; P.x = t.x; P.y = t.y - 6; P.gnd = t.gnd; P.cr = 0; if (t.cd > 0) t.cd--; if (t.fl > 0) t.fl--;
+  if (t.y > 285) { exitTank(1); P.y = 60; TK = null; safeX(); P.inv = D.inv; return; }
+  const mx = t.x + P.f * (4 + Math.cos(P.ang) * 22), my = t.y - (dr ? 44 : 32) + Math.sin(P.ang) * 22;
   if (K.fire && P.cd <= 0) { P.cd = 5; P.mz = 3; const j = rnd(-.04, .04); shot({ x: mx, y: my, vx: Math.cos(P.ang + j) * P.f * 7.4, vy: Math.sin(P.ang + j) * 7.4, d: 1.3 }); Snd.play('hmg'); }
-  if (Kp.nade > 0 && t.cd <= 0) { Kp.nade = 0; t.cd = 44; shot({ x: t.x + P.f * 30, y: t.y - 22, vx: P.f * 4.6, vy: -.5, d: 9, k: 'c', r: 7, l: 90 }); Snd.play('cannon'); shake = 5; t.vx -= P.f * 1.4; FX.push({ s: S.boomS, x: t.x + P.f * 34, y: t.y - 22, t: 1, r: 0, v: 2 }); }
+  if (!dr && Kp.nade > 0 && t.cd <= 0) { Kp.nade = 0; t.cd = 44; shot({ x: t.x + P.f * 30, y: t.y - 22, vx: P.f * 4.6, vy: -.5, d: 9, k: 'c', r: 7, l: 90 }); Snd.play('cannon'); shake = 5; t.vx -= P.f * 1.4; FX.push({ s: S.boomS, x: t.x + P.f * 34, y: t.y - 22, t: 1, r: 0, v: 2 }); }
   for (const e of EN) if (e.me && !e.big && Math.abs(e.x - t.x) < 30 && Math.abs(e.y - t.y) < 24 && Math.abs(t.vx) > .5) hitE(e, 4, e.x, e.y - 10, P.f, 'x');
 }
 /* ───────── 敵人 ───────── */
-const ET = { shrimp: { hp: 1, w: 18, h: 32, s: 100, me: 1 }, gunner: { hp: 2, w: 18, h: 32, s: 200, me: 1 }, elite: { hp: 4, w: 18, h: 32, s: 400, me: 1 }, crab: { hp: 9, w: 32, h: 32, s: 500, me: 1 }, puff: { hp: 2, w: 20, h: 20, s: 200 }, jelly: { hp: 3, w: 24, h: 30, s: 200 }, manta: { hp: 5, w: 40, h: 16, s: 400 }, conch: { hp: 9, w: 28, h: 28, s: 500, me: 1 }, mine: { hp: 1, w: 14, h: 14, s: 50 }, barrel: { hp: 2, w: 18, h: 28, s: 50, prop: 1 }, box: { hp: 3, w: 24, h: 26, s: 50, prop: 1, me: 1 } };
+const ET = { shrimp: { hp: 1, w: 18, h: 32, s: 100, me: 1 }, gunner: { hp: 2, w: 18, h: 32, s: 200, me: 1 }, elite: { hp: 4, w: 18, h: 32, s: 400, me: 1 }, crab: { hp: 9, w: 32, h: 32, s: 500, me: 1 }, puff: { hp: 2, air: 1, w: 20, h: 20, s: 200 }, jelly: { hp: 3, air: 1, w: 24, h: 30, s: 200 }, manta: { hp: 5, air: 1, w: 40, h: 16, s: 400 }, conch: { hp: 9, w: 28, h: 28, s: 500, me: 1 }, mine: { hp: 1, w: 14, h: 14, s: 50 }, barrel: { hp: 2, w: 18, h: 28, s: 50, prop: 1 }, box: { hp: 3, w: 24, h: 26, s: 50, prop: 1, me: 1 } };
 function spawn(k, x, o = {}) {
   if (k === 'pow') { PO.push({ x, y: o.y || gy(x), w: o.w, s: 0, t: 0 }); return; } if (k === 'coins') { for (let i = 0; i < 5; i++) IT.push({ k: 'coin', x: x - 24 + i * 12, y: o.y - Math.sin(i / 4 * PI) * 10, vx: 0, vy: 0, fix: 1, t: i * 4 }); return; }
-  if (k === 'tank') { TK = { x, y: gy(x), vx: 0, vy: 0, hp: 6, max: 6, gnd: 1, cd: 0 }; return; }
-  const e = Object.assign({ k, x, y: o.y || gy(x), vx: 0, vy: 0, t: rnd(30) | 0, st: o.idle ? 'idle' : 'go', c: rnd(20, 80) | 0, f: -1, fl: 0, gnd: 0, seen: 0 }, ET[k]); if (['jelly', 'puff', 'manta'].includes(k)) e.y0 = e.y; e.hp *= e.prop ? 1 : k === 'shrimp' ? 1 : D.hpMul; e.rg = rnd(80, 150); if (o.l) e.x = cam.x - 16, e.y = gy(e.x); if (o.lock) e.lock = 1; EN.push(e); return e;
+  if (VEH[k]) return spawnV(k, x);
+  const e = Object.assign({ k, x, y: o.y || gy(x), vx: 0, vy: 0, t: rnd(30) | 0, st: o.idle ? 'idle' : 'go', c: rnd(20, 80) | 0, f: -1, fl: 0, gnd: 0, seen: 0 }, ET[k]); if (ET[k].air) e.y0 = e.y; if (o.dig) { e.st = 'dig'; e.c = 40; Snd.play('land', 1, .6); } e.hp *= e.prop ? 1 : k === 'shrimp' ? 1 : D.hpMul; e.rg = rnd(80, 150); if (o.l) e.x = cam.x - 16, e.y = gy(e.x); if (o.lock) { e.lock = 1; if (!ET[k].air) { const s = sgn(cam.x + VW / 2 - e.x); for (let i = 0; i < 90 && gy(e.x) > 260; i++) e.x += s * 2; if (!o.y) e.y = gy(e.x); } } EN.push(e); return e;
 }
-const targets = () => { const a = EN.filter(e => e.hp > 0 && inView(e.x, 10)); if (BS && BS.hp > 0 && BS.act) a.push(...BS.parts()); return a; };
+const targets = () => { const a = EN.filter(e => e.hp > 0 && e.st !== 'dig' && inView(e.x, 10)); if (BS && BS.hp > 0 && BS.act) a.push(...BS.parts()); return a; };
 /* 受擊反應：k 越大越明顯。hr 倒數期間身體後仰、壓扁、抖動；先白閃再轉紅 */
 const DEBRIS = { shrimp: ['#ff7a5a', '#ffb090'], gunner: ['#5ad0c0', '#b8fff0'], elite: ['#c07aff', '#e8c8ff'], crab: ['#e0402a', '#ffb52c'], puff: ['#ffd84a', '#fff0b0'], jelly: ['#c07aff', '#ff9ae0'], manta: ['#5a6a8a', '#a8b8d8'], conch: ['#e8a890', '#ffe0d0'], barrel: ['#a0522d', '#ffb52c'], box: ['#a0703c', '#e0b070'], hermit: ['#e0402a', '#8a96a8'], dragon: ['#3aa0d0', '#ffd84a'] };
 function react(e, d, x, y, dir, src, n = 2) {
@@ -192,7 +215,7 @@ function react(e, d, x, y, dir, src, n = 2) {
 function hitE(e, d, x, y, dir, src) {
   if (e.boss) { const b = e.boss, h = b.hp; b.hit(e, d, x, y, src); if (b.hp < h && b.hp > 0) react(b, d, x, y, dir || sgn(b.x - P.x), src, e.p === 'seg' ? 0 : 2); return; }
   if (e.hp <= 0) return; if (e.k === 'crab' && e.st === 'guard' && dir === -e.f && src !== 'x' && src !== 'c') { if (T % 3 === 0) { sparks(x, y, 3, '#fff'); Snd.play('clink', .7); } e.hp -= d * .12; e.kb = dir * .6; e.hr = 6; e.hm = .5; e.hd = dir; tip('crab', '蟹將在防禦！丟<b>手雷</b>、用<b>貓爪</b>，或跳到背後', '蟹將在防禦！丟<b>手雷</b>，或跳到背後'); if (e.hp > 0) return; } else e.hp -= d;
-  react(e, d, x, y, dir, src); if (!e.prop && !['crab', 'conch', 'manta', 'mine'].includes(e.k)) e.kb = (dir || 0) * 1.3; else if (d >= 4 && e.k === 'crab') e.kb = (dir || 0) * 3; if (e.st === 'idle') { e.st = 'scare'; e.c = 26; } sparks(x, y, src === 'l' ? 1 : 3, src === 'l' ? '#8cf6ff' : '#ffd23c', 1.8); if (src !== 'l' || T % 6 < 2) Snd.play('hit', 1.35, e.k === 'crab' || e.k === 'conch' ? .75 : 1);
+  react(e, d, x, y, dir, src); if (!e.prop && !ET[e.k].hv && !['crab', 'conch', 'manta', 'mine'].includes(e.k)) e.kb = (dir || 0) * 1.3; else if (d >= 4 && e.k === 'crab') e.kb = (dir || 0) * 3; if (e.st === 'idle') { e.st = 'scare'; e.c = 26; } sparks(x, y, src === 'l' ? 1 : 3, src === 'l' ? '#8cf6ff' : '#ffd23c', 1.8); if (src !== 'l' || T % 6 < 2) Snd.play('hit', 1.35, e.k === 'crab' || e.k === 'conch' || ET[e.k].hv ? .75 : 1);
   if (e.hp <= 0) killE(e, dir, src);
 }
 function killE(e, dir, src) {
@@ -200,7 +223,7 @@ function killE(e, dir, src) {
   if (e.prop) { if (e.k === 'barrel') { boom(e.x, y, 'L'); splash(e.x, y, 58, 9, 1); stop = 4; } else { gibs(e.x, y, 14, R.wood); Snd.play('hit', 1.6); drop(e.x, y, 1); } return; }
   if (e.k === 'mine') { boom(e.x, e.y - 7, 'S'); return; }
   st.kills++; st.combo++; st.comboT = 150; st.bestC = Math.max(st.bestC, st.combo); st.rk = clamp(st.rk + .008, D.lo, D.hi); st.pity++; add(e.s, e.x, e.y - e.h - 4); hudCombo(); if (st.combo % 5 === 0) Snd.play('combo', 1, 1 + st.combo / 60);
-  if (e.k === 'puff') { boom(e.x, y, 'M'); splash(e.x, y, 34, 3, 1); } else if (['shrimp', 'gunner', 'elite'].includes(e.k)) { FX.push({ corpse: S[e.k].hurt, x: e.x, y: e.y - 16, vx: dir * rnd(.8, 2.2), vy: rnd(-3.4, -2), r: 0, vr: dir * rnd(.06, .2), t: 0, v: 1 }); if (!Art.ok) FX.push({ corpse: S.helmet, x: e.x, y: e.y - 30, vx: dir * rnd(.3, 1.4), vy: rnd(-4, -3), r: 0, vr: rnd(-.3, .3), t: 0, v: 1 }); Snd.play('kill', 1, rnd(.85, 1.25)); boom(e.x, y, 'S', 0); } else { boom(e.x, y, 'M'); gibs(e.x, y, 12, e.k === 'crab' ? R.crab : e.k === 'conch' ? R.shell : e.k === 'manta' ? R.manta : R.jelly); }
+  if (e.k === 'puff') { boom(e.x, y, 'M'); splash(e.x, y, 34, 3, 1); } else if (S.en[e.k]) { if (!ET[e.k].hv && e.k !== 'ufo' && e.k !== 'drone') FX.push({ corpse: S.en[e.k].h, x: e.x, y: ET[e.k].air ? y - 14 : e.y - 16, vx: dir * rnd(.8, 2.2), vy: rnd(-3.4, -2), r: 0, vr: dir * rnd(.06, .2), t: 0, v: 1, fl: e.f < 0 }); Snd.play('kill', 1, rnd(.8, 1.2)); boom(e.x, y, e.s >= 400 && !e.me || ET[e.k].hv ? 'M' : 'S', 0); gibs(e.x, y, 8, DEBRIS[e.k]); } else if (['shrimp', 'gunner', 'elite'].includes(e.k)) { FX.push({ corpse: S[e.k].hurt, x: e.x, y: e.y - 16, vx: dir * rnd(.8, 2.2), vy: rnd(-3.4, -2), r: 0, vr: dir * rnd(.06, .2), t: 0, v: 1 }); if (!Art.ok) FX.push({ corpse: S.helmet, x: e.x, y: e.y - 30, vx: dir * rnd(.3, 1.4), vy: rnd(-4, -3), r: 0, vr: rnd(-.3, .3), t: 0, v: 1 }); Snd.play('kill', 1, rnd(.85, 1.25)); boom(e.x, y, 'S', 0); } else { boom(e.x, y, 'M'); gibs(e.x, y, 12, e.k === 'crab' ? R.crab : e.k === 'conch' ? R.shell : e.k === 'manta' ? R.manta : R.jelly); }
   if (src === 'c' || e.hpmax > 5) stop = Math.max(stop, 3); drop(e.x, y, 0);
 }
 function drop(x, y, box) { // 越缺補給越容易掉
@@ -214,13 +237,15 @@ function enemyStep(e) {
   e.t++; if (e.fl > 0) e.fl--; if (e.hr > 0) e.hr--; const dx = P.x - e.x, ad = Math.abs(dx), dy = P.y - 16 - (e.y - e.h / 2), live = !P.dead; if (e.kb) { e.x += e.kb; e.kb = 0; }
   if (e.prop) { if (e.y < gy(e.x)) e.y = Math.min(gy(e.x), e.y + 2); return; }
   if (!e.lock && e.x < cam.x - 60) { e.gone = 1; return; }
-  switch (e.k) {
-    case 'shrimp': case 'gunner': case 'elite': {
-      e.wind = 0; const gun = e.k !== 'shrimp'; if (e.hr > 5) { e.vx = 0; phys(e, .15); break; } // 被打到會愣一下
+  if (e.st === 'dig') { if (e.t % 4 === 0) gibs(e.x + rnd(-10, 10), e.y - 2, 1, ['#8a6a4a', '#5a4038', '#ffb04a']); if (--e.c <= 0) { e.st = 'go'; e.c = 30 * slow(); } return; }
+  if (e.y > 300) { e.gone = 1; return; } if (e.lock && !inView(e.x, 0)) { if ((e.off = (e.off || 0) + 1) > 360) { e.off = 0; e.x = clamp(e.x, cam.x + 12, cam.x + VW - 12); if (gy(e.x) > 260) { e.gone = 1; return; } if (!ET[e.k].air) e.y = Math.min(e.y, gy(e.x)); } } else e.off = 0; // 封鎖時躲在畫面外太久就請進來
+  switch (ET[e.k].ai || e.k) {
+    case 'shrimp': case 'gunner': case 'elite': case 'sol': {
+      e.wind = 0; const gun = e.k !== 'shrimp' && e.k !== 'mole'; if (e.hr > 5) { e.vx = 0; phys(e, .15); break; } // 被打到會愣一下
       if (e.st === 'idle') { e.vx = 0; if (ad < 105) { e.st = 'scare'; e.c = 34; txt(e.x, e.y - 44, '!', '#ffd23c'); Snd.play('alert', .7); } }
       else if (e.st === 'scare') { e.vx = 0; if (--e.c <= 0) { e.st = 'go'; e.c = 50 * slow(); } }
-      else if (e.st === 'go') { e.f = sgn(dx); const plat = e.y < gy(e.x) - 8; if (ad > e.rg || !inView(e.x, -14)) e.vx = plat ? 0 : e.f * (e.k === 'elite' ? 1.05 : .8); else e.vx = ad < 34 && gun ? -e.f * .6 : 0; if (gy(e.x + e.vx * 14) > 260) e.vx = 0; if (--e.c <= 0 && inView(e.x, -8) && live && fireOK()) { e.st = 'aim'; e.c = Math.round((gun ? 32 : 28) * slow()); e.vx = 0; e.n = 0; } }
-      else if (e.st === 'aim') { e.wind = 1; e.vx = 0; e.f = sgn(dx); if (--e.c <= 0) { const x = e.x + e.f * 14, y = e.y - 16; if (!gun) { const v = clamp(ad / 46, 1.3, 2.7) * spd(); eb({ k: 't', x, y: y - 9, vx: e.f * v, vy: clamp(dy / 50 - 1, -2.6, -.5), g: .035, r: 4 }); e.st = 'thr'; e.c = 22; } else { const a = clamp(Math.atan2(dy, ad), -.75, .5), sh = e.k === 'elite' ? 3 : 0; for (let i = sh ? -1 : 0; i <= (sh ? 1 : 0); i++) eb({ x, y, vx: Math.cos(a + i * .2) * e.f * 1.75 * spd(), vy: Math.sin(a + i * .2) * 1.75 * spd() }); Snd.play('nade', .6, 1.6); if (++e.n < (sh ? 1 : 2)) e.c = 14; else { e.st = 'thr'; e.c = 22; } } } }
+      else if (e.st === 'go') { e.f = sgn(dx); const plat = e.y < gy(e.x) - 8; if (ad > e.rg || !inView(e.x, -14)) e.vx = plat ? 0 : e.f * (ET[e.k].v || (e.k === 'elite' ? 1.05 : .8)); else e.vx = ad < 34 && gun ? -e.f * .6 : 0; if (gy(e.x + e.vx * 14) > 260) e.vx = 0; if (--e.c <= 0 && inView(e.x, -8) && live && fireOK()) { e.st = 'aim'; e.c = Math.round((gun ? 32 : 28) * slow()); e.vx = 0; e.n = 0; } }
+      else if (e.st === 'aim') { e.wind = 1; e.vx = 0; e.f = sgn(dx); if (--e.c <= 0) { const x = e.x + e.f * 14, y = e.y - 16; if (SHOT[e.k]) { const [n, w] = SHOT[e.k](e, x, y, clamp(Math.atan2(dy, ad), -.8, .5), ad, dy); Snd.play('nade', .6, e.k === 'mole' ? 1 : 1.7); if (++e.n < n) e.c = w; else { e.st = 'thr'; e.c = 22; } } else if (!gun) { const v = clamp(ad / 46, 1.3, 2.7) * spd(); eb({ k: 't', x, y: y - 9, vx: e.f * v, vy: clamp(dy / 50 - 1, -2.6, -.5), g: .035, r: 4 }); e.st = 'thr'; e.c = 22; } else { const a = clamp(Math.atan2(dy, ad), -.75, .5), sh = e.k === 'elite' ? 3 : 0; for (let i = sh ? -1 : 0; i <= (sh ? 1 : 0); i++) eb({ x, y, vx: Math.cos(a + i * .2) * e.f * 1.75 * spd(), vy: Math.sin(a + i * .2) * 1.75 * spd() }); Snd.play('nade', .6, 1.6); if (++e.n < (sh ? 1 : 2)) e.c = 14; else { e.st = 'thr'; e.c = 22; } } } }
       else if (e.st === 'thr') { if (--e.c <= 0) { e.st = 'go'; e.c = rnd(60, 130) * slow(); e.rg = rnd(60, 150); } }
       phys(e, .15); if (e.wall && e.gnd) e.vy = -3.6; if (e.y > 290) e.gone = 1; e.an = (e.an || 0) + Math.abs(e.vx) * .13; break; }
     case 'crab':
@@ -233,17 +258,20 @@ function enemyStep(e) {
     case 'jelly': e.x += clamp(dx / 60, -1, 1) * .3 * spd() + (inView(e.x, 0) ? 0 : sgn(dx)); e.y = e.y0 + Math.sin(e.t * .035) * 26; if (e.st === 'go') { if (--e.c <= 0 && ad < 90) { e.st = 'wind'; e.c = 40 * slow(); } } else if (e.st === 'wind') { if (--e.c <= 0) { e.st = 'zap'; e.c = 40; Snd.play('zap', .6); } } else { if (live && Math.hypot(dx, P.y - 16 - (e.y - 15)) < 38) hurtP(1, sgn(dx)); if (--e.c <= 0) { e.st = 'go'; e.c = 110 * slow(); } } break;
     case 'manta': if (e.st === 'go') { e.f = sgn(dx); e.st = 'fly'; } e.x += e.f * 1.5; e.y = e.y0 + Math.sin(e.t * .06) * 8; if (e.t % Math.round(44 * slow()) === 0 && inView(e.x, -10)) { const m = spawn('mine', e.x, { y: e.y + 12 }); m.lock = 0; } if (!inView(e.x, 60)) { if (e.lock && !e.back) { e.back = 1; e.f *= -1; } else if (!inView(e.x, 90)) e.gone = 1; } break;
     case 'mine': e.y += .8; e.x += Math.sin(e.t * .1) * .3; if (e.y >= gy(e.x) || e.y >= gy(e.x) - 1) { e.gone = 1; boom(e.x, e.y - 6, 'M'); if (Math.hypot(dx, P.y - 10 - e.y) < 28) hurtP(1); } break;
-    case 'conch': e.f = sgn(dx); e.wind = 0; if (--e.c <= 0 && inView(e.x, -10) && live) { e.wind = 1; if (e.c < -26 * slow()) { e.c = 120 * slow(); e.rc = 10; const tm = 78, g0 = .05; eb({ k: 's', x: e.x + e.f * 20, y: e.y - 24, vx: clamp(dx - e.f * 20, -230, 230) / tm, vy: -tm * g0 / 2, g: g0, r: 5 }); Snd.play('cannon', .5, 1.3); bub(e.x + e.f * 22, e.y - 24, 5, 1); } } if (e.rc > 0) e.rc--; break;
+    case 'conch': e.f = sgn(dx); if (!inView(e.x, -22)) { if (gy(e.x + e.f * 20) < 260) e.x += e.f * .8; e.c = Math.max(e.c, 30); } if (e.y < gy(e.x) - 1) phys(e, .15); e.wind = 0; if (--e.c <= 0 && inView(e.x, -10) && live) { e.wind = 1; if (e.c < -26 * slow()) { e.c = 120 * slow(); e.rc = 10; const tm = 78, g0 = .05; eb({ k: 's', x: e.x + e.f * 20, y: e.y - 24, vx: clamp(dx - e.f * 20, -230, 230) / tm, vy: -tm * g0 / 2, g: g0, r: 5 }); Snd.play('cannon', .5, 1.3); bub(e.x + e.f * 22, e.y - 24, 5, 1); } } if (e.rc > 0) e.rc--; break;
+    default: FOE[e.k](e, dx, ad, dy, live);
   }
-  if (live && !e.prop && over(e, P.x, P.y - (P.tank ? 14 : 14), P.tank ? 12 : 3) && (e.k === 'mine' || e.k === 'puff' && e.st === 'swell' || e.k === 'manta' || e.k === 'jelly') && !P.inv) { if (e.k === 'mine') { e.gone = 1; boom(e.x, e.y - 6, 'S'); } hurtP(1, sgn(dx)); }
+  if (live && !e.prop && over(e, P.x, P.y - (P.tank ? 14 : 14), P.tank ? 12 : 3) && (e.hot || e.k === 'mine' || e.k === 'puff' && e.st === 'swell' || e.k === 'manta' || e.k === 'jelly') && !P.inv) { if (e.k === 'mine') { e.gone = 1; boom(e.x, e.y - 6, 'S'); } hurtP(1, sgn(dx)); }
 }
 function recoil(e, px, py, f) { // 只動畫面，不動碰撞範圍
   if (!(e.hr > 0)) return f(); const k = Math.min(1, e.hr / 9) * e.hm, j = e.hr & 2 ? 1 : -1; g.save(); g.translate(px + e.hd * 5 * k + j * k, py); g.rotate(e.hd * .2 * k); g.scale(1 + .13 * k, 1 - .15 * k); g.translate(-px, -py); f(); g.restore();
 }
-function drawE(e) { const air = e.k === 'puff' || e.k === 'jelly' || e.k === 'manta'; recoil(e, Math.round(e.x - cam.x), air ? e.y - e.h / 2 : e.y, () => drawE0(e)); }
+function drawE(e) { const air = ET[e.k].air; recoil(e, Math.round(e.x - cam.x), air ? e.y - e.h / 2 : e.y, () => drawE0(e)); }
 function drawE0(e) {
   const low = e.hp < e.hpmax * .4 && e.hpmax > 4 && T % 26 < 5, x = e.x - cam.x, fl = e.f < 0, W = s => e.fl > 7 ? tinted(s, '#ffffff', .85) : e.fl > 1 ? tinted(s, '#ff2414', .5) : low ? tinted(s, '#ff2414', .3) : s;
-  if (e.k === 'shrimp' || e.k === 'gunner' || e.k === 'elite') { const q = S[e.k], i = e.st === 'idle' ? (e.t >> 3) & 1 : (e.an | 0) & 3; const s = e.hr > 3 && q.hurt ? q.hurt : e.st === 'scare' ? q.scare : e.st === 'aim' ? (e.k === 'shrimp' ? q.aim : q.aim) : e.st === 'thr' ? (e.k === 'shrimp' ? q.thr : q.up) : q.walk[i]; spr(g, W(s), x + (e.st === 'scare' ? (e.t & 2) - 1 : 0), e.y - (e.st === 'idle' && (e.t >> 4) & 1 ? 2 : 0), fl); if (e.st === 'aim' && e.c < 14 && e.c & 2) { g.fillStyle = '#fff'; g.fillRect(x + e.f * 16 - 2, e.y - (e.k === 'shrimp' ? 27 : 17), 5, 1); g.fillRect(x + e.f * 16, e.y - (e.k === 'shrimp' ? 29 : 19), 1, 5); } }
+  if (S.en[e.k] && ET[e.k].ai === 'sol' && e.st !== 'dig') { const q = S.en[e.k], sc = e.st === 'scare', s = e.hr > 3 || sc ? q.h : e.st === 'aim' || e.st === 'thr' ? q.a : q.w[(e.an * 1.4 | 0) & 1]; spr(g, W(s), x + (sc ? (e.t & 2) - 1 : 0), e.y - (e.st === 'idle' && (e.t >> 4) & 1 ? 1 : 0), fl); if (e.st === 'aim' && e.c < 14 && e.c & 2) { const X = x + e.f * (e.k === 'anu' ? 34 : 20), Y = e.y - (e.k === 'mole' ? 34 : e.k === 'cyb' ? 30 : e.k === 'anu' ? 34 : 19); g.fillStyle = '#fff'; g.fillRect(X - 2, Y, 5, 1); g.fillRect(X, Y - 2, 1, 5); } }
+  else if (S.en[e.k]) drawFoe(e, W, x, fl);
+  else if (e.k === 'shrimp' || e.k === 'gunner' || e.k === 'elite') { const q = S[e.k], i = e.st === 'idle' ? (e.t >> 3) & 1 : (e.an | 0) & 3; const s = e.hr > 3 && q.hurt ? q.hurt : e.st === 'scare' ? q.scare : e.st === 'aim' ? (e.k === 'shrimp' ? q.aim : q.aim) : e.st === 'thr' ? (e.k === 'shrimp' ? q.thr : q.up) : q.walk[i]; spr(g, W(s), x + (e.st === 'scare' ? (e.t & 2) - 1 : 0), e.y - (e.st === 'idle' && (e.t >> 4) & 1 ? 2 : 0), fl); if (e.st === 'aim' && e.c < 14 && e.c & 2) { g.fillStyle = '#fff'; g.fillRect(x + e.f * 16 - 2, e.y - (e.k === 'shrimp' ? 27 : 17), 5, 1); g.fillRect(x + e.f * 16, e.y - (e.k === 'shrimp' ? 29 : 19), 1, 5); } }
   else if (e.k === 'crab') { const q = S.crab; spr(g, W(e.st === 'guard' ? q.guard[(e.an | 0) & 3] : e.st === 'atk' ? q.atk : q.walk[(e.an | 0) & 3]), x + (e.st === 'wind' ? (e.t & 2) - 1 : 0), e.y, fl); }
   else if (e.k === 'puff') spr(g, W(S.puff[e.st === 'swell' ? ((e.c >> 2) & 1) + 1 : 0]), x, e.y - 10, fl);
   else if (e.k === 'jelly') { if (e.st === 'zap' || e.st === 'wind') { g.strokeStyle = e.st === 'zap' ? '#e8ffff' : '#ff9ae0'; g.globalAlpha = e.st === 'zap' ? 1 : .5; for (let k = 0; k < (e.st === 'zap' ? 3 : 1); k++) { g.beginPath(); for (let i = 0; i <= 14; i++) { const a = i / 14 * 6.283, r = 34 + (e.st === 'zap' ? rnd(-5, 5) : 0); g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, e.y - 15 + Math.sin(a) * r); } g.stroke(); } g.globalAlpha = 1; } spr(g, W(e.st === 'zap' && S.jellyZ || S.jelly[(e.t >> 3) & 3]), x, e.y - 14, fl); }
@@ -256,7 +284,7 @@ function mkHermit() {
   b.hit = (e, d, x, y) => { if (b.hp <= 0) return; b.hp -= d; b.fl = 3; sparks(x, y, 2); Snd.play('hit'); if (b.hp <= 0) bossDie(b); };
   b.step = () => {
     b.t++; if (b.fl > 0) b.fl--; const rg = b.hp < b.max * .5, dx = P.x - b.x; if (b.st === 'in') { b.x -= .9; b.mv = 1; if (b.t % 30 === 0) { shake = 4; Snd.play('land', 2, .5); } if (b.x < cam.x + VW - 84) { b.st = 'talk'; talk([['herm', '此路不通！想過去，先問問我這身戰艦！'], ['cat', '喔？是海鮮拼盤自己走過來了。']], () => { b.st = 'rest'; b.c = 40; b.act = 1; Snd.music('boss'); }); } return; }
-    if (b.hp <= 0) return bossDeath(b, 130, () => { LK = null; Snd.music('level'); IT.push({ k: 'F', x: b.x - 20, y: 150, vx: -1, vy: -2, t: 0 }, { k: 'L', x: b.x + 20, y: 150, vx: 0, vy: -2, t: 0 }, { k: 'G', x: b.x - 50, y: 150, vx: 0, vy: -2, t: 0 }); BS = null; });
+    if (b.hp <= 0) return bossDeath(b, 130, stageClear);
     b.mv = 0; const home = cam.x + VW - 84 + Math.sin(b.t * .008) * 24; let ta = -.35;
     if (b.st === 'rest') { b.x += clamp(home - b.x, -.5, .5); b.mv = 1; if (--b.c <= 0) { b.n2++; b.st = Math.abs(dx) < 86 ? 'claw' : ['arc', 'mg', 'arc', 'call'][b.n2 % 4]; b.c = b.st === 'claw' ? 40 : b.st === 'mg' ? 110 : b.st === 'arc' ? 100 : 40; if (b.st === 'claw') Snd.play('alert', 1, .5); } }
     else if (b.st === 'arc') { ta = -.9; b.c--; const n = rg ? 18 : 26; if (b.c < 76 && b.c % n === 0) { const tm = 84, tx = P.x + rnd(-26, 26); eb({ k: 's', x: b.x - 26, y: b.y - 118, vx: (tx - b.x + 26) / tm, vy: -1.7, g: .072, r: 6, mark: tx }); Snd.play('cannon', .8); FX.push({ s: S.boomS, x: b.x - 28, y: b.y - 122, t: 1, r: 0, v: 2 }); shake = 3; b.rc = 8; } }
@@ -288,7 +316,7 @@ function mkDragon() {
       case 'rage': mo = 2; sp = 1; if (b.c % 8 === 0) { shake = 7; const [x, y] = mouth(); bub(x, y, 6, 3); } if (--b.c <= 0) { b.st = 'rest'; b.c = 30; } break;
       case 'volley': { const w = 34 * q | 0, n = b.ph === 1 ? 2 : 3; mo = b.c > w * .4 ? 2 : 1; if (b.c < w) { const [x, y] = mouth(); if (b.c % 3 === 0) FX.push({ ch: 1, x, y, t: 0, v: 1 }); } else if ((b.c - w) % 44 === 0) { const k = (b.c - w) / 44; if (k < n) { const [x, y] = mouth(), a0 = Math.atan2(P.y - 14 - y, P.x - x), m = b.ph === 1 ? (k % 2 ? .5 : 1) : k % 2 ? 1.5 : 1; for (let i = -m; i <= m; i++) eb({ k: 'B', x, y, vx: Math.cos(a0 + i * .36) * 1.6 * spd(), vy: Math.sin(a0 + i * .36) * 1.6 * spd(), r: 6 }); Snd.play('torp', 1, .7); } else rest(); } b.c++; break; }
       case 'dash': { const lo = b.v % 2 === 0 || b.ph === 1 && b.i < 4, y = 198 - (lo ? 20 : 66), w = 56 * q | 0; mo = 1; if (b.c === 0) b.out = 1; b.c++; if (b.out === 1) { tx = b.side > 0 ? L + VW + 90 : L - 90; ty = y; sp = 4; if (Math.abs(b.x - tx) < 5) { b.out = 2; b.c = 1; b.warn = { y, h: 34, lo }; Snd.play('warn'); } } else if (b.out === 2) { tx = b.x; ty = y; if (b.c > w) { b.out = 3; b.warn = 0; Snd.play('roar', .8, 1.3); } } else { tx = b.x; b.x -= b.side * (5 + b.ph * .5); b.y = y; shake = Math.max(shake, 3); if (T % 2) bub(b.x, y + 10, 2, 1.4); if (Math.abs(P.x - (b.x - b.side * 16)) < 46 && Math.abs(P.y - 15 - y) < 26) hurtP(1, -b.side); if (b.side > 0 ? b.x < L - 300 : b.x > L + VW + 300) { b.side *= -1; b.x = b.side > 0 ? L + VW + 120 : L - 120; b.y = 70; for (let i = 0; i < 24; i++) { b.segs[i].x = b.x + b.side * i * 14; b.segs[i].y = 70 + i * 3; } rest(); } } break; }
-      case 'beam': { const lo = (b.v + b.ph) % 2 === 0, w = 58 * q | 0, y = lo ? 198 - 12 : 198 - 38; mo = b.c > w - 16 ? 2 : 1; ty = y - 8; sp = 2.2; b.c++; if (b.c < w) { const [x, yy] = mouth(); if (b.c % 2 === 0) FX.push({ ch: 1, x, y: yy, t: 0, v: 1 }); b.warn = b.c > 14 && { y, h: 18, lo }; } else if (b.c < w + (lo ? 36 : 56)) { b.warn = 0; if (b.c === w) { Snd.play('beam', 1.4); } b.y = y - 8; ty = b.y; b.beam = { y, r: 9 }; shake = Math.max(shake, 4); const top = P.y - (P.tank ? 40 : P.cr ? 23 : 33); if (P.y > y - 7 && top < y + 7 && (mouth()[0] - P.x) * b.side > 0) hurtP(1, -b.side); } else { b.beam = null; if (b.ph === 3 && !b.twice) { b.twice = 1; b.v++; b.c = 0; } else { b.twice = 0; rest(); } } break; }
+      case 'beam': { const lo = (b.v + b.ph) % 2 === 0, w = 58 * q | 0, y = lo ? 198 - 12 : 198 - 38; mo = b.c > w - 16 ? 2 : 1; ty = y - 8; sp = 2.2; b.c++; if (b.c < w) { const [x, yy] = mouth(); if (b.c % 2 === 0) FX.push({ ch: 1, x, y: yy, t: 0, v: 1 }); b.warn = b.c > 14 && { y, h: 18, lo }; } else if (b.c < w + (lo ? 36 : 56)) { b.warn = 0; if (b.c === w) { Snd.play('beam', 1.4); } b.y = y - 8; ty = b.y; b.beam = { y, r: 9 }; shake = Math.max(shake, 4); const top = P.y - (P.tank ? VEH[TK.k].ph : P.cr ? 23 : 33); if (P.y > y - 7 && top < y + 7 && (mouth()[0] - P.x) * b.side > 0) hurtP(1, -b.side); } else { b.beam = null; if (b.ph === 3 && !b.twice) { b.twice = 1; b.v++; b.c = 0; } else { b.twice = 0; rest(); } } break; }
       case 'thunder': { mo = 2; const wv = b.ph === 3 ? 2 : 1; if (b.c % 95 === 0 && b.c / 95 < wv) { b.th = [{ x: P.x, t: 0 }]; const n = 3 + b.ph; for (let i = 0; i < n; i++) b.th.push({ x: L + 24 + (i + rnd(.2, .8)) * (VW - 48) / n, t: 0 }); b.th = b.th.filter((h, i) => !i || Math.abs(h.x - P.x) > 46); Snd.play('warn'); } b.c++; if (b.c > wv * 95) rest(); break; }
       case 'tail': { mo = 1; if (b.c % 52 === 0 && b.c < 200) { b.sp.push({ x: P.x + P.vx * 14, t: 0 }); Snd.play('alert', .8, .5); } b.c++; if (b.c > 235) rest(); break; }
       case 'summon': mo = 2; if (b.c === 20) { Snd.play('roar', .7, 1.2); if (EN.length < 4) { spawn(b.ph === 3 ? 'elite' : 'shrimp', L - 14, { lock: 1 }); spawn(b.ph === 3 ? 'elite' : 'gunner', L + VW + 14, { lock: 1 }); } IT.push({ k: P.hp < D.hp && Math.random() < .5 ? 'F' : pick(['H', 'S', 'R', 'L']), x: L + rnd(.3, .7) * VW, y: -10, vx: 0, vy: 0, t: 0, air: 1 }); } if (++b.c > 60) rest(); break;
@@ -307,23 +335,28 @@ function mkDragon() {
     const x = b.x - C, fl = b.side > 0, f = -b.side; if (!Art.ok) for (const k of [0, 1]) { g.strokeStyle = b.ph === 3 ? '#ffc238' : '#e4eef6'; g.lineWidth = 2; g.beginPath(); for (let i = 0; i < 9; i++) g[i ? 'lineTo' : 'moveTo'](x + f * (58 - i * 6), b.y + (k ? 2 : -10) + (k ? 1 : -1) * i * 2.4 + Math.sin(b.t * .09 - i * .6 + k * 2) * i * .8); g.stroke(); } g.lineWidth = 1;
     spr(g, w(A.head[Art.ok && b.hp <= 0 ? 3 : clamp(Math.round(b.mo), 0, 2)]), x, b.y, fl);
     if (b.beam) { const [mx] = mouth(), y = b.beam.y, r = b.beam.r + Math.sin(T * 1.3) * 1.5, X = mx - C, x0 = b.side > 0 ? 0 : X, ww = b.side > 0 ? X : VW - X; g.fillStyle = b.ph === 3 ? '#ff5a28' : '#2a90f0'; g.fillRect(x0, y - r, ww, r * 2); g.fillStyle = b.ph === 3 ? '#ffc238' : '#84e4ff'; g.fillRect(x0, y - r * .66, ww, r * 1.32); g.fillStyle = '#fff'; g.fillRect(x0, y - r * .3, ww, r * .6); for (let i = 0; i < 12; i++) g.fillRect(x0 + rnd(ww), y + rnd(-r, r) * 1.3, rnd(4, 14), 1); spr(g, S.boomS[2 + (T >> 1 & 1)], X, y); }
-    if (b.warn) { const y = b.warn.y; if (T & 8) { g.globalAlpha = .28; g.fillStyle = '#ff3a3a'; g.fillRect(0, y - b.warn.h / 2, VW, b.warn.h); g.globalAlpha = 1; } g.fillStyle = '#ff5a4a'; for (let i = 0; i < VW / 26 + 1; i++) { const X = (i * 26 - T * b.side * 1.6) % (VW + 26), q = X < 0 ? X + VW + 26 : X; for (let k = 0; k < 5; k++) g.fillRect(q + (b.side > 0 ? k : 4 - k), y - k, 2, k * 2 + 1); } tip(b.warn.lo ? 'lo' : 'hi', b.warn.lo ? '低空攻擊！<b>跳起來並按住</b>噴射' : '高空攻擊！<b>按下</b>蹲低'); }
+    if (b.warn) laneWarn(b);
     for (const h of b.th) { const X = h.x - C, G = gy(h.x); if (h.t < h.w) { g.globalAlpha = .15 + h.t / h.w * .3; g.fillStyle = '#ffe45a'; g.fillRect(X - 13, 0, 26, G); g.globalAlpha = 1; if (h.t & 4) { g.fillRect(X - 13, G - 2, 26, 2); } } else { for (const [c, W] of [['#5ad0ff', 7], ['#e8ffff', 3]]) { g.fillStyle = c; let q = X; for (let y = 0; y < G; y += 8) { const n = clamp(q + rnd(-8, 8), X - 9, X + 9); g.fillRect(Math.min(q, n) - W / 2, y, Math.abs(n - q) + W, 8); q = n; } } } }
   };
   return b;
 }
-function bossDie(b) { b.dt = 0; stop = 14; flash = 8; flashC = '#fff'; EB = []; for (const e of EN) if (!e.prop) killE(e, 1, 'x'); add(b.k === 'dragon' ? 50000 : 10000, b.x, b.y - 50); Snd.play('boomL'); $('boss').hidden = true; if (b.k === 'dragon') { st.won = 1; Snd.music(null); } }
+function bossDie(b) { b.dt = 0; stop = 14; flash = 8; flashC = '#fff'; EB = []; for (const e of EN) if (!e.prop) killE(e, 1, 'x'); add(b.k === 'dragon' ? 50000 : 10000 + cur * 3000, b.x, b.y - 50); Snd.play('boomL'); $('boss').hidden = true; if (b.k === 'dragon') { st.won = 1; Snd.music(null); } }
 function bossDeath(b, n, cb) { b.dt++; shake = Math.max(shake, 4); if (b.dt % 7 === 0) { const s = b.segs && Math.random() < .6 ? pick(b.segs.slice(0, 14)) : { x: b.x + rnd(-60, 60), y: b.y - (b.segs ? 0 : 50) + rnd(-36, 30) }; boom(s.x, s.y, Math.random() < .3 ? 'L' : 'M'); } if (b.dt === n) { boom(b.x, b.y - (b.segs ? 0 : 40), 'L'); boom(b.x - 40, b.y - 30, 'L'); boom(b.x + 40, b.y - 20, 'L'); flash = 16; flashC = '#fff'; cb(); } }
+function stageClear() { // 打倒關底魔王：說兩句話，再結算
+  const x = BS.x; BS = null; LK = { hold: 1, x: cam.x }; st.won = 1; EB = []; Snd.music('win'); if (P.dead) respawn(); pop('海域打通！'); for (let i = 0; i < 10; i++) IT.push({ k: pick(['coin', 'pearl', 'can']), x: clamp(x + rnd(-60, 60), cam.x + 20, cam.x + VW - 20), y: 120, vx: rnd(-2, 2), vy: rnd(-3, -1), t: 0 });
+  st.outT = 150;
+}
 function dragonEnd() {
-  const x = clamp(BS.x, cam.x + 90, cam.x + VW - 90); BS = null; LK = { hold: 1 }; st.sm = { x, y: 120, t: 0 }; Snd.music('win'); if (P.tank) exitTank(); if (P.dead) respawn();
+  const x = clamp(BS.x, cam.x + 90, cam.x + VW - 90); BS = null; LK = { hold: 1 }; st.sm = { x, y: 120, t: 0 }; Snd.music('win'); if (P.tank) exitTank(); TK = null; if (P.dead) respawn();
   st.fin = () => talk([['sm', '嗚……其實朕只是氣到膨脹。你們不要再亂丟垃圾了啦。'], ['cat0', '……原來你這麼小一隻。'], ['cat0', '走吧，跟本喵回家。家裡有罐頭。'], ['sm', '有鮪魚口味的嗎？']], ending);
 }
 function ending() { // 結局圖卡
   if (!Art.ok) return results(); show('story'); $('skip').hidden = true; talk([['cat0', '海乾淨了，罐頭也有人分了。收工。', 4], ['sm', '潛水貓，明天吃什麼口味？', 4]], results);
 }
 function results() {
-  const tb = Math.max(0, 600 - (st.t / 60 | 0)) * 50, pb = st.pows * 2000, nd = st.hurt === 0 ? 30000 : 0; score += tb + pb + nd; const nb = saveBest(100), pt = 100 - st.deaths * 11 - st.hurt * 3 - st.conts * 25 + st.pows * 2 + Math.min(20, st.bestC / 2), rk = pt >= 105 ? 'S' : pt >= 80 ? 'A' : pt >= 50 ? 'B' : 'C'; show('res'); const m = st.t / 3600 | 0, s = String((st.t / 60 | 0) % 60).padStart(2, '0');
-  panel('海洋恢復和平', `<div class="rk">${rk}</div>${score.toLocaleString()} 分${nb ? '　新紀錄！' : ''}<br>時間 ${m}:${s}　最高連擊 ${st.bestC}　救出 ${st.pows}／${SPAWN.filter(q => q[1] === 'pow').length} 人　吃魚 ${st.fish || 0} 條<br>${dsel < 2 ? `下一個挑戰：${DIFF[dsel + 1].n}難度` : '你已征服最高難度！'}`, '再玩一次', () => begin(), '回主選單', title);
+  const last = cur === 5, tb = Math.max(0, 300 - (st.t / 60 | 0)) * 50, pb = st.pows * 2000, nd = st.hurt === 0 ? 30000 : 0; score += tb + pb + nd; const nb = saveBest(), pt = 100 - st.deaths * 11 - st.hurt * 3 - st.conts * 25 + st.pows * 2 + Math.min(20, st.bestC / 2), rk = pt >= 105 ? 'S' : pt >= 80 ? 'A' : pt >= 50 ? 'B' : 'C', m = st.t / 3600 | 0, s = String((st.t / 60 | 0) % 60).padStart(2, '0');
+  const q = `dc_r${cur}_${dsel}`, old = localStorage.getItem(q); if (!old || 'SABC'.indexOf(rk) < 'SABC'.indexOf(old)) localStorage.setItem(q, rk); const c = cleared(); localStorage.setItem('dc_clear', Math.max(c, cur + 1)); const n = cur, keep = { w: P.w, am: P.am, nd: P.nd, lives: P.lives }; show('res');
+  panel(last ? '海洋恢復和平' : STG.n + '　打通！', `<div class="rk">${rk}</div>${score.toLocaleString()} 分${nb ? '　新紀錄！' : ''}<br>時間 ${m}:${s}　最高連擊 ${st.bestC}　救出 ${st.pows}／${SPAWN.filter(q => q[1] === 'pow').length} 人　吃魚 ${st.fish || 0} 條<br>${last ? dsel < 2 ? `下一個挑戰：${DIFF[dsel + 1].n}難度` : '你已征服最高難度！' : '下一站：' + STAGES[n + 1].n}`, last ? '選關地圖' : '前往下一關', () => last ? showMap(5) : goStage(n + 1, keep), last ? '回主選單' : '選關地圖', () => last ? title() : showMap());
 }
 /* ───────── 主迴圈 ───────── */
 function step() {
@@ -336,11 +369,12 @@ function step() {
   while (spawnI < SPAWN.length && SPAWN[spawnI][0] < cam.x + VW + 26) { const s = SPAWN[spawnI++]; spawn(s[1], s[0], s[2]); }
   lockStep(); for (const e of EN) if (!e.gone) enemyStep(e); EN = EN.filter(e => !e.gone); if (BS) BS.step();
   bullets(); items(); fishStep(); fxStep(); camStep(); if (st.sm) { if (++st.sm.t === 90) st.fin(); st.sm.y = Math.min(188, st.sm.y + .7); }
+  if (st.outT && --st.outT === 0) { K = {}; talk(STG.out || [['cat', '下一片海域！']], results); }
   if (T % 4 === 0) hud();
 }
 function lockStep() {
-  if (!LK && lockI < LOCKS.length) { const l = LOCKS[lockI], x = clamp(l.x - VW / 2, 0, LEVEL - VW); if (cam.x >= x - 1) { lockI++; LK = { l, x, w: -1, c: 30 }; cam.x = x; if (l.boss) { pop('警告！'); Snd.play('warn'); EN = EN.filter(e => e.prop); EB = []; if (P.tank && l.boss === 'dragon') exitTank(); BS = l.boss === 'hermit' ? mkHermit() : mkDragon(); if (l.boss === 'dragon') { Snd.music('boss'); if (P.w === 'P') giveW('H'); P.nd = Math.max(P.nd, 10); } } else pop('敵軍來襲！'); } }
-  if (LK && LK.l && !LK.l.boss) { if (!EN.some(e => e.lock && !e.prop && e.k !== 'mine') && --LK.c <= 0) { LK.w++; LK.c = 34; const w = LK.l.waves[LK.w]; if (!w) { IT.push({ k: LK.l.drop, x: cam.x + VW / 2, y: -10, vx: 0, vy: 0, t: 0, air: 1 }); LK = null; going = 200; Snd.play('pick'); return; } w.forEach(([k, s, y], i) => { const x = s > 0 ? cam.x + VW + 18 + i * 16 : cam.x - 18 - i * 16, e = spawn(k, x, { y, lock: 1 }); e.f = -s; }); } }
+  if (!LK && lockI < LOCKS.length) { const l = LOCKS[lockI], x = clamp(l.x - VW / 2, 0, LEVEL - VW); if (cam.x >= x - 1) { lockI++; LK = { l, x, w: -1, c: 30 }; cam.x = x; if (l.boss) { pop('警告！'); Snd.play('warn'); EN = EN.filter(e => e.prop); EB = []; if (P.tank && l.boss === 'dragon') exitTank(); BS = l.boss === 'hermit' ? mkHermit() : l.boss === 'dragon' ? mkDragon() : mkBoss(l.boss); if (l.boss !== 'hermit') { if (l.boss === 'dragon') Snd.music('boss'); if (P.w === 'P') giveW('H'); P.nd = Math.max(P.nd, 10); } } else pop('敵軍來襲！'); } }
+  if (LK && LK.l && !LK.l.boss) { if (!EN.some(e => e.lock && !e.prop && e.k !== 'mine') && --LK.c <= 0) { LK.w++; LK.c = 34; const w = LK.l.waves[LK.w]; if (!w) { IT.push({ k: LK.l.drop, x: cam.x + VW / 2, y: -10, vx: 0, vy: 0, t: 0, air: 1 }); LK = null; going = 200; Snd.play('pick'); return; } w.forEach(([k, s, y], i) => { const x = s > 0 ? cam.x + VW + 18 + i * 16 : cam.x - 18 - i * 16, dg = k === 'mole', e = spawn(k, dg ? clamp(cam.x + VW / 2 + s * (VW * .34 - i * 26), cam.x + 20, cam.x + VW - 20) : x, { y, lock: 1, dig: dg }); e.f = -s; }); } }
   if (going > 0) going--;
 }
 function camStep() { if (LK) { cam.x += clamp(LK.x - cam.x || 0, -2, 2); return; } const t = P.x - VW * (P.f > 0 ? .36 : .44), nx = clamp(Math.max(cam.x, cam.x + clamp((t - cam.x) * .09, 0, 3.4)), 0, LEVEL - VW); const l = LOCKS[lockI]; cam.x = l ? Math.min(nx, clamp(l.x - VW / 2, 0, LEVEL - VW)) : nx; }
@@ -353,9 +387,9 @@ function bullets() {
     for (const p of PO) if (!p.s && Math.abs(p.x - b.x) < 10 && b.y > p.y - 34 && b.y < p.y) { freeP(p); if (b.k !== 'r') b.x0 = 1; }
   } BU = BU.filter(b => !b.x0 && b.l > 0 && inView(b.x, 16) && b.y > -30);
   for (const n of GR_) { n.t++; n.vy += .085; n.x += n.vx; n.y += n.vy; if (T % 5 === 0) bub(n.x, n.y, 1, .2); let hit = tg.some(e => (e.hp > 0 || e.boss) && over(e, n.x, n.y, 5)); if (!hit && n.vy > 0 && n.y > floorAt(n.x, n.y - n.vy, n.y)[0] - 3) { if (n.bn || n.y > 260) hit = 1; else { n.bn = 1; n.vy = -1.5; n.vx *= .6; } } if (hit) { n.x0 = 1; boom(n.x, n.y - 6, 'L'); splash(n.x, n.y - 6, 40, 8); for (const p of PO) if (!p.s && Math.abs(p.x - n.x) < 40) freeP(p); } } GR_ = GR_.filter(n => !n.x0 && n.y < 320);
-  const ph = P.tank ? 40 : P.cr ? 21 : 30, pw = P.tank ? 20 : 5;
-  for (const b of EB) { b.t++; b.vy += b.g; b.x += b.vx; b.y += b.vy; if (!P.dead && Math.abs(b.x - P.x) < pw + b.r * .6 && b.y > P.y - ph - b.r * .5 && b.y < P.y + b.r * .4) { if (hurtP(1, sgn(b.vx))) { b.x0 = 1; if (b.k === 's') boom(b.x, b.y, 'M'); } } if (b.k !== 'o' && b.k !== 'B' || 1) if (b.y > gy(b.x) - (b.k === 's' ? 3 : 0)) { b.x0 = 1; if (b.k === 's') { boom(b.x, b.y, 'M'); if (!P.dead && Math.hypot(P.x - b.x, P.y - 10 - b.y) < 24) hurtP(1); } else sparks(b.x, b.y, 3, '#ffb0c0', 1); } }
-  EB = EB.filter(b => !b.x0 && inView(b.x, 40) && b.y > -90 && b.t < 420);
+  const ph = P.tank ? VEH[TK.k].ph : P.cr ? 21 : 30, pw = P.tank ? VEH[TK.k].pw : 5;
+  for (const b of EB) { b.t++; b.vy += b.g; b.x += b.vx; b.y += b.vy; if (b.wv) { b.y = gy(b.x); if (b.y > 260) b.x0 = 1; } if (b.lf && b.t > b.lf) b.x0 = 1; if (!P.dead && Math.abs(b.x - P.x) < pw + b.r * .6 && b.y > P.y - ph - b.r * .5 && b.y < P.y + b.r * .4) { if (hurtP(1, sgn(b.vx))) { b.x0 = 1; if (b.k === 's') boom(b.x, b.y, 'M'); } } if (!b.wv && b.y > gy(b.x) - (b.k === 's' ? 3 : 0)) { b.x0 = 1; if (b.k === 's') { if (b.pd && BS && BS.pud) BS.pud.push({ x: b.x, t: 0 }); boom(b.x, b.y, 'M'); if (!P.dead && Math.hypot(P.x - b.x, P.y - 10 - b.y) < 24) hurtP(1); } else sparks(b.x, b.y, 3, '#ffb0c0', 1); } }
+  EB = EB.filter(b => !b.x0 && inView(b.x, 40) && b.y > -120 && b.t < 420);
 }
 function freeP(p) { p.s = 1; p.t = 0; st.pows++; add(500, p.x, p.y - 40); Snd.play('pick'); }
 /* 啃魚：小魚游到嘴邊就自動啃。每三條補一格血，滿血改加分；不會打斷射擊 */
@@ -387,7 +421,7 @@ function items() {
 }
 function fxStep() { for (const f of FX) { f.t += f.s ? 1 / f.v : 1; if (f.corpse) { f.x += f.vx; f.y += f.vy; f.vy += .11; f.r += f.vr; if (f.t > 60) f.gone = 1; } else if (f.ch) { if (f.t > 14) f.gone = 1; } else if (f.t >= 14) f.gone = 1; } FX = FX.filter(f => !f.gone); for (const p of PT) { p.l--; p.x += p.vx; p.y += p.vy; if (p.k === 'b') { p.vx *= .94; p.vy = p.vy * .94 - .05; p.x += Math.sin(T * .1 + p.p) * .3; } else if (p.k === 's') { p.vx *= .92; p.vy *= .92; } else if (p.k === 'g') { p.vy += .1; p.vx *= .98; if (p.y > gy(p.x)) { p.y = gy(p.x); p.vy *= -.4; p.vx *= .6; } } else if (p.k === 'r') p.s += p.v; } PT = PT.filter(p => p.l > 0 && p.y > -20); }
 /* ───────── HUD ───────── */
-let hs = ''; function hud() { const w = P.tank ? '坦克' : WPN[P.w].n, a = P.tank ? '裝甲 ' + TK.hp : P.w === 'P' ? '無限' : P.am, k = [P.hp, P.lives, w, a, P.nd, score, BS && BS.act && BS.hp > 0 ? BS.hp | 0 : ''].join(); if (k === hs) return; hs = k; $('lives').textContent = '貓 × ' + P.lives; $('hp').innerHTML = '◆'.repeat(Math.max(0, P.hp)) + '<s>' + '◆'.repeat(Math.max(0, D.hp - Math.max(0, P.hp))) + '</s>'; $('wname').textContent = w; $('ammo').textContent = a; $('nades').textContent = P.nd; $('score').textContent = score.toLocaleString(); const b = BS && BS.act && BS.hp > 0; $('boss').hidden = !b; if (b) { $('bname').textContent = BS.n; $('bbar').style.transform = `scaleX(${BS.hp / BS.max})`; } }
+let hs = ''; function hud() { const w = P.tank ? VEH[TK.k].n : WPN[P.w].n, a = P.tank ? '裝甲 ' + TK.hp : P.w === 'P' ? '無限' : P.am, k = [P.hp, P.lives, w, a, P.nd, score, BS && BS.act && BS.hp > 0 ? BS.hp | 0 : ''].join(); if (k === hs) return; hs = k; $('lives').textContent = '貓 × ' + P.lives; $('hp').innerHTML = '◆'.repeat(Math.max(0, P.hp)) + '<s>' + '◆'.repeat(Math.max(0, D.hp - Math.max(0, P.hp))) + '</s>'; $('wname').textContent = w; $('ammo').textContent = a; $('nades').textContent = P.nd; $('score').textContent = score.toLocaleString(); const b = BS && BS.act && BS.hp > 0; $('boss').hidden = !b; if (b) { $('bname').textContent = BS.n; $('bbar').style.transform = `scaleX(${BS.hp / BS.max})`; } }
 function hudCombo() { const e = $('combo'); if (st.combo < 3) { e.textContent = ''; return; } const m = 1 + Math.min(4, st.combo / 5 | 0); e.textContent = `${st.combo} 連擊${m > 1 ? ' ×' + m : ''}`; e.classList.remove('k'); void e.offsetWidth; e.classList.add('k'); }
 /* ───────── 繪圖 ───────── */
 const DG = { 0: '757', 1: '262', 2: '717', 3: '717', '!': '222' }, FONT = { 0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111', 4: '101101111001001', 5: '111100111001111', 6: '111100111101111', 7: '111001001010010', 8: '111101111101111', 9: '111101111001111', '!': '010010010000010' };
@@ -401,9 +435,10 @@ function farBack(k, cx, al) {
 }
 function backdrop(cx) {
   if (!Art.ok) oldBack(cx); else {
-    const L = cx + VW / 2, a = clamp((L - 1480) / 320, 0, 1), b = clamp((L - 3700) / 320, 0, 1); if (a < 1) farBack('coralsea', cx, 1); if (a > 0 && b < 1) farBack('city', cx, a); if (b > 0) farBack('palace', cx, b);
-    g.globalCompositeOperation = 'lighter'; g.fillStyle = b > .5 ? '#d8a8ff' : '#dcfff0'; for (let i = 0; i < 5; i++) { const x = ((i * 113 - cx * .12) % (VW + 160) + VW + 160) % (VW + 160) - 60, q = 16 + (i * 13) % 26; g.globalAlpha = Math.max(0, .035 + .03 * Math.sin(T * .013 + i * 2)); g.beginPath(); g.moveTo(x, 0); g.lineTo(x + q, 0); g.lineTo(x + q - 56, 215); g.lineTo(x - 90, 215); g.fill(); } g.globalCompositeOperation = 'source-over';
+    const L = cx + VW / 2; let th = SECS[0][1], pe = 0; for (const [e, t] of SECS) { const al = pe ? clamp((L - pe + 160) / 320, 0, 1) : 1; if (al > 0) { farBack(THEME[t].bg, cx, al); if (al > .5) th = t; } pe = e; } const TH = THEME[th];
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = TH.ray; for (let i = 0; i < 5; i++) { const x = ((i * 113 - cx * .12) % (VW + 160) + VW + 160) % (VW + 160) - 60, q = 16 + (i * 13) % 26; g.globalAlpha = Math.max(0, .035 + .03 * Math.sin(T * .013 + i * 2)); g.beginPath(); g.moveTo(x, 0); g.lineTo(x + q, 0); g.lineTo(x + q - 56, 215); g.lineTo(x - 90, 215); g.fill(); } g.globalCompositeOperation = 'source-over';
     g.globalAlpha = 1; const rx = Math.round(cx) / 2; g.drawImage(Wd.reef, rx * 2, 0, VW * 2, VH * 2, 0, 0, VW, VH);
+    if (TH.mote) { const [c, v, z] = TH.mote; g.fillStyle = c; for (let i = 0; i < 34; i++) { const d = .4 + (i % 5) * .15, y = ((i * 71 + T * v * d) % 230 + 230) % 230, x = ((i * 97 + Math.sin(T * .01 + i) * 14 - cx * .5 * d) % (VW + 20) + VW + 20) % (VW + 20) - 10; g.globalAlpha = .25 + .45 * Math.abs(Math.sin(T * .02 + i * 1.7)); g.fillRect(x, y, z + (i % 3 ? 0 : 1), z + (i % 3 ? 0 : 1)); } g.globalAlpha = 1; }
   }
   for (const f of ambient) { f.x += f.v; const x = ((f.x - cx * .6) % (VW + 40) + VW + 40) % (VW + 40) - 20; const s = S.fish[f.k][(T >> 3) & 1]; g.globalAlpha = Art.ok ? .55 : 1; spr(g, Art.ok ? tinted(s, '#123a5c', .7) : s, x, f.y + Math.sin(T * .02 + f.p) * 5, f.v < 0); g.globalAlpha = 1; }
 }
@@ -414,7 +449,8 @@ function oldBack(cx) {
   im(Wd.mid, .5, 0);
 }
 function groundLayer(cx) {
-  for (const k of Wd.kelp) { const x = k.x - cx; if (x < -20 || x > VW + 20) continue; if (Art.ok) { spr(g, tinted(S.kelp, ['#1c5a78', '#1a4a5c', '#5a2a78'][secOf(k.x)], [.35, .5, .6][secOf(k.x)]), x, gy(k.x) + 3, k.w > 2, Math.sin(T * .025 + k.p) * .06, 1, k.h / 58); continue; } const n = k.h / 3 | 0, Y = gy(k.x); for (let i = 0; i < n; i++) { g.fillStyle = k.c[i & 1]; const o = Math.sin(T * .03 + k.p + i * .35) * i * .28; g.fillRect(Math.round(x + o) + (i & 1 ? -1 : 0), Y - i * 3 - 2, k.w, 3); if (i % 3 === 1) g.fillRect(Math.round(x + o) + (i & 2 ? 2 : -3), Y - i * 3 - 3, 3, 2); } }
+  for (const k of Wd.kelp) { const x = k.x - cx; if (x < -20 || x > VW + 20) continue; if (Art.ok) { spr(g, tinted(S.kelp, THEME[secOf(k.x)].kc, THEME[secOf(k.x)].ka), x, gy(k.x) + 3, k.w > 2, Math.sin(T * .025 + k.p) * .06, 1, k.h / 58); continue; } const n = k.h / 3 | 0, Y = gy(k.x); for (let i = 0; i < n; i++) { g.fillStyle = k.c[i & 1]; const o = Math.sin(T * .03 + k.p + i * .35) * i * .28; g.fillRect(Math.round(x + o) + (i & 1 ? -1 : 0), Y - i * 3 - 2, k.w, 3); if (i % 3 === 1) g.fillRect(Math.round(x + o) + (i & 2 ? 2 : -3), Y - i * 3 - 3, 3, 2); } }
+  if (THEME[secOf(cx + VW / 2)].lava) for (let i = 0; i < VW; i += 4) if (gy(cx + i) > 260) { const y = 224 + Math.sin((cx + i) * .06 + T * .05) * 2; g.fillStyle = '#ffd24a'; g.fillRect(i, y, 4, 2); g.fillStyle = '#ff7a1c'; g.fillRect(i, y + 2, 4, 9); g.fillStyle = '#c8320c'; g.fillRect(i, y + 11, 4, 60); if ((i + T) % 170 === 0) sparks(cx + i, y, 2, '#ffb04a', 1.4); }
   for (let c = Math.floor(cx / 512); c <= Math.floor((cx + VW) / 512); c++) if (Wd.ground[c]) g.drawImage(Wd.ground[c], Math.round(c * 512 - cx), 0, 512, GH);
   g.fillStyle = '#ffffff'; for (let i = 0; i < VW; i += 6) { const X = cx + i | 0, v = Math.sin(X * .05 + T * .03) + Math.sin(X * .031 - T * .022); if (v > 1.1 && gy(X) < 250) { g.globalAlpha = .28; g.fillRect(i, gy(X) + 1, 6, 1); } } g.globalAlpha = 1;
 }
@@ -423,6 +459,7 @@ function drawP() {
   const x = Math.round(P.x - cam.x), f = P.f;
   if (Art.ok && !P.tank) return drawCat(x, f);
   if (P.dead) { if (P.dead < 46) { spr(g, S.legJump[0], x, P.y, f < 0, -f * P.dead * .05); spr(g, S.catUp[2], x, P.y - 9, f < 0, -f * P.dead * .05); } else { g.globalAlpha = clamp((105 - P.dead) / 40, 0, .9); spr(g, S.ghost, x + Math.sin(P.dead * .1) * 6, P.y - (P.dead - 46) * 1.1, f < 0); g.globalAlpha = 1; } return; }
+  if (P.tank && TK.k !== 'tank') return drawV(Math.round(TK.x - cam.x), 1);
   if (P.tank) { const t = TK, X = Math.round(t.x - cam.x), w = s => t.fl > 0 ? tinted(s, '#fff', .7) : s; const by = Math.abs(t.vx) > .3 && T & 4 ? -1 : 0, R = Art.ok ? 33 : 24, gun = () => { if (Art.ok) spr(g, w(S.tankBar), X + f * 4, t.y - 32 + by, f < 0, f * P.ang); else spr(g, w(S.tankGun[((Math.round(P.ang / (PI / 12)) % 24) + 24) % 24]), X + f * 4, t.y - 32, f < 0); }; if (!Art.ok) { spr(g, w(S.catFace), X - f * 4, t.y - 34, f < 0); gun(); } spr(g, w(S.tank[((t.tr | 0) % 4 + 4) % 4]), X, t.y + by, f < 0); if (Art.ok) gun(); if (P.mz) spr(g, S.muz[3 - P.mz], X + f * (4 + Math.cos(P.ang) * R), t.y - 32 + Math.sin(P.ang) * R, f < 0, f * P.ang); return; }
   if (P.inv > 0 && P.inv % 6 < 2 && !TALK) return; const cr = P.cr ? 5 : 0, sq = P.sq > 2 ? 1 : 0, y = Math.round(P.y), uy = y - 9 + cr + P.bob + sq + (P.gnd && !P.vx && (T >> 5) & 1 ? 1 : 0), mv = Math.abs(P.vx);
   ribbon(x - f * 5, y - 10 + cr, 6, -f, 2.6, '#151622', '#3b3f55', 3, 1, P.gnd ? -.9 : .6); ribbon(x - f * 4, uy - 11, 6, -f, 3, '#c8262a', '#ee5140', 3.4, 0, mv > .5 ? -.1 : P.vy > .5 ? -1.4 : .7);
@@ -447,17 +484,24 @@ function draw() {
   g.imageSmoothingEnabled = false; if (M === 'title') return drawTitle(); if (M === 'story' || st.scene === 4) return drawStory(st.scene);
   const cx = Math.round(cam.x), sx = shake > 0 ? Math.round(rnd(-shake, shake) * .6) : 0, sy = shake > 0 ? Math.round(rnd(-shake, shake) * .5) : 0, rx = cam.x; cam.x = cx; backdrop(cx); g.save(); g.translate(sx, sy - OY); const bd = () => { if (BS.hr > 0) BS.hr--; const k = (BS.hr || 0) / 10 * (BS.hm || 1); g.save(); g.translate((BS.hd || 1) * 4 * k + (BS.hr & 2 ? k : -k) * 1.5, 0); BS.draw(); g.restore(); }; if (BS && BS.k === 'dragon') bd();
   groundLayer(cx); if (BS && BS.k === 'dragon' && BS.beam) { } if (BS && BS.k !== 'dragon') bd();
-  for (const p of PO) spr(g, p.s === 0 ? S.pow.tied[(p.t >> 4) & 1] : p.s === 1 ? S.pow.free[(p.t >> 2) & 1] : p.t < 46 ? S.pow.salute : S.pow.free[(p.t >> 2) & 1], p.x - cx, p.y, !Art.ok && p.s === 2 && p.t > 46); if (TK && !P.tank) { if (Art.ok) { spr(g, S.tankE, TK.x - cx, TK.y); spr(g, S.tankBar, TK.x - cx + 4, TK.y - 32); } else { spr(g, S.tankGun[0], TK.x - cx + 4, TK.y - 32); spr(g, S.tank[0], TK.x - cx, TK.y); } if (T & 16) { g.fillStyle = '#ffd23c'; for (let k = 0; k < 6; k++) g.fillRect(TK.x - cx - 6 + k, TK.y - 66 + k, 12 - k * 2, 1); } }
+  for (const p of PO) spr(g, p.s === 0 ? S.pow.tied[(p.t >> 4) & 1] : p.s === 1 ? S.pow.free[(p.t >> 2) & 1] : p.t < 46 ? S.pow.salute : S.pow.free[(p.t >> 2) & 1], p.x - cx, p.y, !Art.ok && p.s === 2 && p.t > 46); if (TK && !P.tank) { if (TK.k !== 'tank') drawV(TK.x - cx, 0); else if (Art.ok) { spr(g, S.tankE, TK.x - cx, TK.y); spr(g, S.tankBar, TK.x - cx + 4, TK.y - 32); } else { spr(g, S.tankGun[0], TK.x - cx + 4, TK.y - 32); spr(g, S.tank[0], TK.x - cx, TK.y); } if (T & 16) { g.fillStyle = '#ffd23c'; for (let k = 0; k < 6; k++) g.fillRect(TK.x - cx - 6 + k, TK.y - 66 + k, 12 - k * 2, 1); } }
   for (const e of EN) if (inView(e.x, 60)) drawE(e); if (st.sm) spr(g, S.drSmall[(st.sm.t >> 4) & 1], st.sm.x - cx, st.sm.y, st.sm.x > P.x);
   for (const i of IT) { const s = S.crate[i.k] || (i.k === 'coin' ? S.coin[(i.t >> 2) & 3] : i.k === 'pearl' ? S.pearl[(i.t >> 3) & 1] : S.can); if (i.t > 960 && i.t & 4 && !i.fix) continue; if (i.air) { g.strokeStyle = '#e8ffff'; g.beginPath(); g.arc(i.x - cx, i.y - 9, 17, 0, 6.3); g.stroke(); } spr(g, s, i.x - cx, i.y - (i.k.length === 1 && !i.air ? Math.round(Math.sin(i.t * .1) + 1) : 0)); }
-  drawFish(cx); drawP(); for (const n of GR_) spr(g, S.gren[(n.t >> 2) & 3], n.x - cx, n.y); for (const b of BU) { const a = Math.atan2(b.vy, b.vx); if (b.k === 'p') spr(g, S.pel, b.x - cx, b.y); else spr(g, b.k === 'r' ? S.torp[(T >> 1) & 1] : b.k === 'c' ? S.shellP : S.bul, b.x - cx, b.y, 0, a); }
-  for (const f of FX) { if (f.corpse) { if (f.t > 40 && f.t & 2) continue; spr(g, f.corpse, f.x - cx, f.y + 14, f.vx > 0, f.r); } else if (f.ch) { const a = f.r = f.r || rnd(6.28), d = (14 - f.t) * 2.4; g.fillStyle = f.t & 1 ? '#fff' : '#84e4ff'; g.fillRect(f.x - cx + Math.cos(a) * d, f.y + Math.sin(a) * d, 2, 2); } else spr(g, f.s[Math.min(13, f.t | 0)], f.x - cx, f.y); }
-  for (const b of EB) { if (b.mark && b.t & 4) { g.fillStyle = '#ff5140'; const Y = gy(b.mark); g.fillRect(b.mark - cx - 9, Y - 1, 18, 2); g.fillRect(b.mark - cx - 1, Y - 6, 2, 6); } if (b.k === 't') spr(g, S.trident, b.x - cx, b.y, 0, Math.atan2(b.vy, b.vx)); else spr(g, b.k === 's' ? S.eshell : b.k === 'B' ? S.ebB[(b.t >> 2) & 1] : S.eb[(b.t >> 2) & 1], b.x - cx, b.y); }
-  for (const p of PT) { const x = p.x - cx; if (p.k === 'b') spr(g, S.bub[p.s], x, p.y); else if (p.k === 't') num(p.t, x, p.y, p.c); else if (p.k === 'h') { const R = p.s * (1.15 - Math.abs(p.l - 4) * .16); g.save(); g.translate(x, p.y); g.rotate(p.r); for (const [c, q] of [['#ff9a2a', 1], ['#fff', .62]]) { g.fillStyle = c; g.beginPath(); for (let i = 0; i < 12; i++) { const a = i * PI / 6, w = (i & 1 ? .34 : 1) * R * q; g.lineTo(Math.cos(a) * w, Math.sin(a) * w); } g.fill(); } g.restore(); } else if (p.k === 'r') { g.strokeStyle = '#e8ffff'; g.globalAlpha = p.l / 14; g.lineWidth = 2; g.beginPath(); g.arc(x, p.y, p.s, 0, 6.3); g.stroke(); g.globalAlpha = 1; g.lineWidth = 1; } else { g.fillStyle = p.c; const s = p.s || 1; g.fillRect(Math.round(x), Math.round(p.y), s, s); } }
-  g.restore(); cam.x = rx;
+  drawFish(cx); drawP(); for (const n of GR_) spr(g, S.gren[(n.t >> 2) & 3], n.x - cx, n.y); for (const b of BU) { const a = Math.atan2(b.vy, b.vx); if (b.k === 'p') spr(g, S.pel, b.x - cx, b.y); else b.k === 'z' ? (g.fillStyle = '#2ad070', g.save(), g.translate(b.x - cx, b.y), g.rotate(a), g.fillRect(-9, -2, 18, 4), g.fillStyle = '#eafff0', g.fillRect(-8, -1, 16, 2), g.restore()) : spr(g, b.k === 'r' ? S.torp[(T >> 1) & 1] : b.k === 'c' ? S.shellP : S.bul, b.x - cx, b.y, 0, a); }
+  for (const f of FX) { if (f.corpse) { if (f.t > 40 && f.t & 2) continue; spr(g, f.corpse, f.x - cx, f.y + 14, f.fl === undefined ? f.vx > 0 : f.fl, f.r); } else if (f.ch) { const a = f.r = f.r || rnd(6.28), d = (14 - f.t) * 2.4; g.fillStyle = f.t & 1 ? '#fff' : '#84e4ff'; g.fillRect(f.x - cx + Math.cos(a) * d, f.y + Math.sin(a) * d, 2, 2); } else spr(g, f.s[Math.min(13, f.t | 0)], f.x - cx, f.y); }
+  for (const b of EB) { if (b.mark && b.t & 4) { g.fillStyle = '#ff5140'; const Y = gy(b.mark); g.fillRect(b.mark - cx - 9, Y - 1, 18, 2); g.fillRect(b.mark - cx - 1, Y - 6, 2, 6); } if (b.wv) drawWave(b, b.x - cx); else if (b.sp) { const q = b.sp.length ? b.sp[(b.t >> 2) & 1] : b.sp; spr(g, q, b.x - cx, b.y, 0, b.ro ? b.t * b.ro : 0, 1, b.sc || 1); } else if (b.k === 't') spr(g, S.trident, b.x - cx, b.y, 0, Math.atan2(b.vy, b.vx)); else spr(g, b.k === 's' ? S.eshell : b.k === 'B' ? S.ebB[(b.t >> 2) & 1] : S.eb[(b.t >> 2) & 1], b.x - cx, b.y); }
+  for (const p of PT) { const x = p.x - cx; if (p.k === 'b') spr(g, S.bub[p.s], x, p.y); else if (p.k === 't') { if (p.t === '!') { const X = Math.round(x) - 2, Y = Math.round(p.y) - 6; g.fillStyle = '#10121c'; g.fillRect(X - 1, Y - 1, 6, 16); g.fillStyle = p.c; g.fillRect(X, Y, 4, 9); g.fillRect(X, Y + 11, 4, 3); } else num(p.t, x, p.y, p.c); } else if (p.k === 'h') { const R = p.s * (1.15 - Math.abs(p.l - 4) * .16); g.save(); g.translate(x, p.y); g.rotate(p.r); for (const [c, q] of [['#ff9a2a', 1], ['#fff', .62]]) { g.fillStyle = c; g.beginPath(); for (let i = 0; i < 12; i++) { const a = i * PI / 6, w = (i & 1 ? .34 : 1) * R * q; g.lineTo(Math.cos(a) * w, Math.sin(a) * w); } g.fill(); } g.restore(); } else if (p.k === 'r') { g.strokeStyle = '#e8ffff'; g.globalAlpha = p.l / 14; g.lineWidth = 2; g.beginPath(); g.arc(x, p.y, p.s, 0, 6.3); g.stroke(); g.globalAlpha = 1; g.lineWidth = 1; } else { g.fillStyle = p.c; const s = p.s || 1; g.fillRect(Math.round(x), Math.round(p.y), s, s); } }
+  if (Art.ok) gloom(cx); g.restore(); cam.x = rx;
   if (going > 0 && going % 40 < 26) { g.fillStyle = '#10121c'; const X = VW - 62, Y = 96; for (const [c, o] of [['#3a0d12', 2], ['#ffd23c', 0]]) { g.fillStyle = c; g.fillRect(X - o, Y - 4 - o, 24 + o * 2, 9 + o * 2); for (let k = 0; k < 12 + o; k++) g.fillRect(X + 24 + k, Y - 12 + k - o, 1, Math.max(0, 25 - k * 2 + o * 2)); } }
   if (flash > 0) { g.globalAlpha = Math.min(.75, flash * .09); g.fillStyle = flashC; g.fillRect(0, 0, VW, VH); g.globalAlpha = 1; } if (P.hp === 1 && D.hp > 1 && !P.dead) { g.globalAlpha = .22 + .14 * Math.sin(T * .12); g.fillStyle = '#ff2a2a'; g.fillRect(0, 0, VW, 4); g.fillRect(0, VH - 4, VW, 4); g.fillRect(0, 0, 4, VH); g.fillRect(VW - 4, 0, 4, VH); g.globalAlpha = 1; }
 }
+// 海溝很黑，只有貓的頭燈照得到的地方是亮的
+let DARK; function gloom(cx) {
+  const L = cx + VW / 2; let a = 0, pe = 0; for (const [e, t] of SECS) { if (THEME[t].dark) a = Math.min(1, pe ? (L - pe + 160) / 320 : 1, (e - L + 160) / 320); pe = e; } if (a <= 0) return;
+  if (!DARK) { DARK = mkC(540, 300); const c = DARK.getContext('2d'), G = c.createRadialGradient(270, 150, 24, 270, 150, 150); G.addColorStop(0, '#02061800'); G.addColorStop(.45, '#0206183c'); G.addColorStop(1, '#020618b0'); c.fillStyle = G; c.fillRect(0, 0, 540, 300); }
+  g.globalAlpha = a; g.imageSmoothingEnabled = true; g.drawImage(DARK, P.x - cx - VW * 1.05, P.y - 20 - 300, VW * 2.1, 600); g.imageSmoothingEnabled = false; g.globalAlpha = 1;
+}
+function drawWave(b, x) { const r = b.r * Math.min(1, b.t / 6), c = STG.z === 4 ? ['#ff6a1c', '#ffd24a'] : ['#7ac8f0', '#ffffff'], s = sgn(b.vx); for (let i = 0; i < 3; i++) { const h = r * (1.7 - i * .45), X = x - s * i * 8; g.fillStyle = c[0]; g.beginPath(); g.moveTo(X - 7, b.y + 1); g.lineTo(X + s * 5, b.y - h); g.lineTo(X + 7, b.y + 1); g.fill(); g.fillStyle = c[1]; g.beginPath(); g.moveTo(X - 3, b.y + 1); g.lineTo(X + s * 4, b.y - h * .7); g.lineTo(X + 4, b.y + 1); g.fill(); } }
 let LOGO; function mkLogo() {
   LOGO = mkC(VW, 110); const c = LOGO.getContext('2d', { willReadFrequently: true }), F = z => `900 ${z}px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
   const put = (t, z, y, cs) => { c.font = F(z); for (const [w, col, o] of [[z * .3, '#0a1020', 3], [z * .24, '#7a1420', 2], [z * .1, '#fff4d8', 0]]) { c.lineWidth = w; c.strokeStyle = col; c.strokeText(t, VW / 2, y + o); } const G = c.createLinearGradient(0, y - z / 2, 0, y + z / 2); cs.forEach((q, i) => { G.addColorStop(i / cs.length, q); G.addColorStop((i + .98) / cs.length, q); }); c.fillStyle = G; c.fillText(t, VW / 2, y); };
@@ -469,7 +513,7 @@ function drawTitle() {
     spr(g, S.catBig, VW * (port ? .22 : .17), VH - 14 + Math.sin(T * .04) * 2, 0); g.drawImage(LOGO, 0, port ? 4 : 2);
     if (T % 9 === 0) PT.push({ k: 'b', x: cam.x + rnd(VW), y: VH, vx: 0, vy: -1, s: rnd(4) | 0, l: 200, p: rnd(6) }); fxStep(); for (const p of PT) if (p.k === 'b') spr(g, S.bub[p.s], p.x - cam.x, p.y); return;
   }
-  backdrop(3900 + T * .25); g.globalAlpha = .4; g.fillStyle = '#0a0a2c'; g.fillRect(0, 0, VW, VH); g.globalAlpha = 1; const x = VW * .77, y = 118 + Math.sin(T * .02) * 5; for (let i = 13; i >= 0; i--) { const X = x + 26 + i * 15 * (port ? .8 : 1), Y = y + 14 + Math.sin(i * .6 + T * .025) * (10 + i * 5), s = S.dr.b.seg[Math.min(6, i / 2 | 0)]; spr(g, s, X, Y, 1, Math.sin(i * .6 + T * .025) * .4, 1, 1.35); }
+  backdrop(2300 + T * .25); g.globalAlpha = .4; g.fillStyle = '#0a0a2c'; g.fillRect(0, 0, VW, VH); g.globalAlpha = 1; const x = VW * .77, y = 118 + Math.sin(T * .02) * 5; for (let i = 13; i >= 0; i--) { const X = x + 26 + i * 15 * (port ? .8 : 1), Y = y + 14 + Math.sin(i * .6 + T * .025) * (10 + i * 5), s = S.dr.b.seg[Math.min(6, i / 2 | 0)]; spr(g, s, X, Y, 1, Math.sin(i * .6 + T * .025) * .4, 1, 1.35); }
   spr(g, S.drBig, x, y, 1, Math.sin(T * .02) * .04); const cy = VH - 4; g.fillStyle = '#0c0a24'; for (let i = 0; i < VW; i++) g.fillRect(i, VH - 18 - vnoise(i / 14, 4) * 14 - (i < VW * .45 ? 8 : 0), 1, 60); spr(g, S.catBig, VW * (port ? .2 : .17), VH - 26 + Math.round(Math.sin(T * .04)), 0); g.drawImage(LOGO, 0, port ? 4 : 2);
   if (T % 9 === 0) PT.push({ k: 'b', x: cam.x + rnd(VW), y: VH, vx: 0, vy: -1, s: rnd(4) | 0, l: 200, p: rnd(6) }); fxStep(); for (const p of PT) if (p.k === 'b') spr(g, S.bub[p.s], p.x - cam.x, p.y);
 }
@@ -485,4 +529,3 @@ function drawStory(n) {
 }
 let last = 0, acc = 0, LOOP = true;
 function frame(t) { requestAnimationFrame(frame); if (!LOOP) return; acc += Math.min(100, t - last); last = t; let n = 0; while (acc >= 16.6 && n++ < 5) { acc -= 1000 / 60; step(); } if (acc < -17) acc = 0; if (n) draw(); }
-buildSprites(); loadArt(p => $('lbar').style.transform = `scaleX(${p})`).then(() => { applyArt(); if (!Art.ok) buildLayers(); buildReef(); buildGround(); reset(); fit(); addEventListener('resize', fit); new ResizeObserver(fit).observe($('app')); title(); $('load').remove(); requestAnimationFrame(frame); });
