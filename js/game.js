@@ -93,7 +93,8 @@ function mkP(cat, i) {
   return { cat, i, out: 0, ray: 0, sa: 0, x: NET.link ? 74 - i * 30 : TOUCH ? Math.min(165, VW * .37) : 60, y: -20, vx: 0, vy: 1, f: 1, ang: 0, w: 'P', am: 0, cd: 0, nd: 10, hp: D.hp, lives: D.lives, inv: 150, fuel: 48, gnd: 0, coy: 0, run: 0, cr: 0, claw: 0, rec: 0, dead: 0, tank: 0, jet: 0, sq: 0, mz: 0, drop: 0, beam: 0, eat: 0, ate: 0 };
 }
 function show(m) { M = m; $('menu').hidden = m !== 'title'; $('map').hidden = m !== 'map'; $('cats').hidden = m !== 'cats'; $('net').hidden = m !== 'net'; $('load').hidden = m !== 'load'; $('hud').hidden = !(m === 'play' || m === 'pause'); $('tools').hidden = m === 'title' || m === 'load' || m === 'map' || m === 'cats' || m === 'net'; $('skip').hidden = m !== 'story'; $('pause').hidden = m !== 'play' && m !== 'pause'; if (m !== 'pause' && m !== 'cont' && m !== 'res') $('over').hidden = true; if (m !== 'play') { K = {}; } fit(); }
-function title() { if (NET.wide || !NET.link) NET.back(); PARTY = [csel]; reset(); show('title'); Snd.music('title'); menuUI(); }
+const LVM = n => ['level', 'lv2', 'lv3', 'lv4', 'lv5', 'lv6'][clamp(n, 0, 5)]; // 每一關自己的曲子
+function title() { if (NET.wide || !NET.link) NET.back(); PARTY = [csel]; reset(); show('title'); Snd.music('title', LVM(cleared())); menuUI(); }
 function menuUI() { [...$('diff').children].forEach((b, i) => b.classList.toggle('on', i === dsel)); $('dtext').textContent = DIFF[dsel].t; const c = cleared(), b = STAGES.reduce((a, _, i) => a + (+localStorage.getItem(`dc_s${i}_${dsel}`) || 0), 0); $('best').textContent = c || b ? `已打通 ${c}／6 片海域${b ? '　總分 ' + b.toLocaleString() : ''}` : ''; $('start').textContent = '單人出擊'; }
 // 打通幾關（三種難度共用）。舊版打到第二段的玩家，直接開放第二關
 const cleared = () => +(localStorage.getItem('dc_clear') ?? ([0, 1, 2].some(d => +localStorage.getItem('dc_prog' + d) > 54) ? 1 : 0)) || 0;
@@ -111,7 +112,7 @@ function playStory() {
 function showMap(sel) {
   if (!NET.link) NET.back();
   if (NET.link && !NET.host) return NET.waitMap();
-  show('map'); Snd.music('title'); const c = cleared(), box = $('cells'); box.innerHTML = ''; $('mapd').textContent = DIFF[dsel].n + '難度';
+  show('map'); Snd.music('title', LVM(cleared())); const c = cleared(), box = $('cells'); box.innerHTML = ''; $('mapd').textContent = DIFF[dsel].n + '難度';
   STAGES.forEach((s, i) => { const b = document.createElement('button'), rk = localStorage.getItem(`dc_r${i}_${dsel}`), lock = i > c; b.disabled = lock; b.className = lock ? 'lock' : i === Math.min(c, 5) ? 'next' : ''; b.innerHTML = `<b>${i + 1} ${s.n}</b><small>${lock ? '尚未解鎖' : rk ? '評價 ' + rk : i < c ? '已打通' : '出擊！'}</small>`; b.onclick = () => { Snd.play('weapon'); NET.link ? NET.stage(i) : goStage(i); }; box.append(b); });
   box.children[Math.min(sel ?? c, c, 5)].focus({ preventScroll: true });
 }
@@ -126,7 +127,7 @@ let goN = 0; function goStage(n, keep) { // 載入那一關的圖，再開始
 }
 function begin() {
   reset(); each(i => { const c = carry && carry[i]; if (c) { P.w = c.w; P.am = c.am; P.nd = Math.max(10, c.nd); P.lives = Math.max(D.lives, c.lives); } else if (cur) { P.w = 'H'; P.am = 160; } });
-  hs = ''; hudCombo(); $('tip').classList.remove('on'); $('boss').hidden = true; show('play'); Snd.music('level'); Snd.play('splash'); pop(STG.full);
+  hs = ''; hudCombo(); $('tip').classList.remove('on'); $('boss').hidden = true; show('play'); Snd.music(LVM(cur), 'boss'); Snd.play('splash'); pop(STG.full);
   st.introT = STG.intro ? 66 : 54;
 }
 function togglePause(force) { if (M === 'play') { if (TALK || NET.on && force) return; NET.on ? NET.cmd(2) : doPause(); } else if (M === 'pause' && !force) NET.on ? NET.cmd(3) : show('play'); }
@@ -318,7 +319,7 @@ function mkHermit() {
   b.parts = () => [{ boss: b, p: 'body', x: b.x - 36, y: b.y - 12, w: 40, h: 48, me: 1 }, { boss: b, p: 'ship', x: b.x + 24, y: b.y - 28, w: 90, h: 64 }];
   b.hit = (e, d, x, y) => { if (b.hp <= 0) return; b.hp -= d; b.fl = 3; sparks(x, y, 2); Snd.play('hit'); if (b.hp <= 0) bossDie(b); };
   b.step = () => {
-    b.t++; if (b.fl > 0) b.fl--; const rg = b.hp < b.max * .5, dx = P.x - b.x; if (b.st === 'in') { b.x -= .9; b.mv = 1; if (b.t % 30 === 0) { shake = 4; Snd.play('land', 2, .5); } if (b.x < cam.x + VW - 84) { b.st = 'talk'; talk([['herm', '此路不通！想過去，先問問我這身戰艦！'], ['cat', c4('喔？是海鮮拼盤自己走過來了。', '哇，好大一盤！可以配罐頭嗎？', '螃蟹。阿婆攤子上，一斤六百。', '打擾了。借過一下，謝謝。')]], () => { b.st = 'rest'; b.c = 40; b.act = 1; Snd.music('boss'); }); } return; }
+    b.t++; if (b.fl > 0) b.fl--; const rg = b.hp < b.max * .5, dx = P.x - b.x; if (b.st === 'in') { b.x -= .9; b.mv = 1; if (b.t % 30 === 0) { shake = 4; Snd.play('land', 2, .5); } if (b.x < cam.x + VW - 84) { b.st = 'talk'; talk([['herm', '此路不通！想過去，先問問我這身戰艦！'], ['cat', c4('喔？是海鮮拼盤自己走過來了。', '哇，好大一盤！可以配罐頭嗎？', '螃蟹。阿婆攤子上，一斤六百。', '打擾了。借過一下，謝謝。')]], () => { b.st = 'rest'; b.c = 40; b.act = 1; Snd.music('boss', 'win'); }); } return; }
     if (b.hp <= 0) return bossDeath(b, 130, stageClear);
     b.mv = 0; const home = cam.x + VW - 84 + Math.sin(b.t * .008) * 24; let ta = -.35;
     if (b.st === 'rest') { b.x += clamp(home - b.x, -.5, .5); b.mv = 1; if (--b.c <= 0) { b.n2++; b.st = Math.abs(dx) < 86 ? 'claw' : ['arc', 'mg', 'arc', 'call'][b.n2 % 4]; b.c = b.st === 'claw' ? 40 : b.st === 'mg' ? 110 : b.st === 'arc' ? 100 : 40; if (b.st === 'claw') Snd.play('alert', 1, .5); } }
@@ -378,11 +379,11 @@ function mkDragon() {
 function bossDie(b) { b.dt = 0; stop = 14; flash = 8; flashC = '#fff'; EB = []; for (const e of EN) if (!e.prop) killE(e, 1, 'x'); add(b.k === 'dragon' ? 50000 : 10000 + cur * 3000, b.x, b.y - 50); Snd.play('boomL'); $('boss').hidden = true; if (b.k === 'dragon') { st.won = 1; Snd.music(null); } }
 function bossDeath(b, n, cb) { b.dt++; shake = Math.max(shake, 4); if (b.dt % 7 === 0) { const s = b.segs && Math.random() < .6 ? pick(b.segs.slice(0, 14)) : { x: b.x + rnd(-60, 60), y: b.y - (b.segs ? 0 : 50) + rnd(-36, 30) }; boom(s.x, s.y, Math.random() < .3 ? 'L' : 'M'); } if (b.dt === n) { boom(b.x, b.y - (b.segs ? 0 : 40), 'L'); boom(b.x - 40, b.y - 30, 'L'); boom(b.x + 40, b.y - 20, 'L'); flash = 16; flashC = '#fff'; cb(); } }
 function stageClear() { // 打倒關底魔王：說兩句話，再結算
-  const x = BS.x; BS = null; LK = { hold: 1, x: cam.x }; st.won = 1; EB = []; Snd.music('win'); reviveAll(); pop('海域打通！'); for (let i = 0; i < 10; i++) IT.push({ k: pick(['coin', 'pearl', 'can']), x: clamp(x + rnd(-60, 60), cam.x + 20, cam.x + VW - 20), y: 120, vx: rnd(-2, 2), vy: rnd(-3, -1), t: 0 });
+  const x = BS.x; BS = null; LK = { hold: 1, x: cam.x }; st.won = 1; EB = []; Snd.music('win', LVM(cur + 1)); reviveAll(); pop('海域打通！'); for (let i = 0; i < 10; i++) IT.push({ k: pick(['coin', 'pearl', 'can']), x: clamp(x + rnd(-60, 60), cam.x + 20, cam.x + VW - 20), y: 120, vx: rnd(-2, 2), vy: rnd(-3, -1), t: 0 });
   st.outT = 150;
 }
 function dragonEnd() {
-  const x = clamp(BS.x, cam.x + 90, cam.x + VW - 90); BS = null; LK = { hold: 1 }; st.sm = { x, y: 120, t: 0 }; Snd.music('win'); reviveAll(); each(() => { if (P.tank) exitTank(); TK = null; });
+  const x = clamp(BS.x, cam.x + 90, cam.x + VW - 90); BS = null; LK = { hold: 1 }; st.sm = { x, y: 120, t: 0 }; Snd.music('win', 'title'); reviveAll(); each(() => { if (P.tank) exitTank(); TK = null; });
   st.fin = () => talk([['sm', '嗚……其實朕只是氣到膨脹。你們不要再亂丟垃圾了啦。'], ['cat0', c4('……原來你這麼小一隻。', '咦，縮水了！好可愛喔！', '……還是個孩子。', '哎呀，原來是位小朋友。')], ['cat0', c4('走吧，跟本喵回家。家裡有罐頭。', '走，回家吃罐頭！我分你一半！', '走。阿婆會多留一條魚。', '請到我家坐坐。有點心喔。')], ['sm', '有鮪魚口味的嗎？']], ending);
 }
 function ending() { // 結局圖卡
@@ -410,7 +411,7 @@ function step() {
   if (T % 4 === 0) hud();
 }
 function lockStep() {
-  if (!LK && lockI < LOCKS.length) { const l = LOCKS[lockI], x = clamp(l.x - VW / 2, 0, LEVEL - VW); if (cam.x >= x - 1) { lockI++; LK = { l, x, w: -1, c: 30 }; cam.x = x; if (l.boss) { pop('警告！'); Snd.play('warn'); EN = EN.filter(e => e.prop); EB = []; if (l.boss === 'dragon') each(() => { if (P.tank) exitTank(); }); BS = l.boss === 'hermit' ? mkHermit() : l.boss === 'dragon' ? mkDragon() : mkBoss(l.boss); if (duo()) BS.max = BS.hp *= 1.7; if (l.boss !== 'hermit') { if (l.boss === 'dragon') Snd.music('boss'); each(() => { if (P.w === 'P') giveW('H'); P.nd = Math.max(P.nd, 10); }); } } else pop('敵軍來襲！'); } }
+  if (!LK && lockI < LOCKS.length) { const l = LOCKS[lockI], x = clamp(l.x - VW / 2, 0, LEVEL - VW); if (cam.x >= x - 1) { lockI++; LK = { l, x, w: -1, c: 30 }; cam.x = x; if (l.boss) { pop('警告！'); Snd.play('warn'); EN = EN.filter(e => e.prop); EB = []; if (l.boss === 'dragon') each(() => { if (P.tank) exitTank(); }); BS = l.boss === 'hermit' ? mkHermit() : l.boss === 'dragon' ? mkDragon() : mkBoss(l.boss); if (duo()) BS.max = BS.hp *= 1.7; if (l.boss !== 'hermit') { if (l.boss === 'dragon') Snd.music('boss', 'win'); each(() => { if (P.w === 'P') giveW('H'); P.nd = Math.max(P.nd, 10); }); } } else pop('敵軍來襲！'); } }
   if (LK && LK.l && !LK.l.boss) { if (!EN.some(e => e.lock && !e.prop && e.k !== 'mine') && --LK.c <= 0) { LK.w++; LK.c = 34; const w = LK.l.waves[LK.w]; if (!w) { IT.push({ k: LK.l.drop, x: cam.x + VW / 2, y: -10, vx: 0, vy: 0, t: 0, air: 1 }); LK = null; going = 200; Snd.play('pick'); if (duo() && PS.some(p => p.out)) reviveAll(); return; } w.forEach(([k, s, y], i) => { const x = s > 0 ? cam.x + VW + 18 + i * 16 : cam.x - 18 - i * 16, dg = k === 'mole', e = spawn(k, dg ? clamp(cam.x + VW / 2 + s * (VW * .34 - i * 26), cam.x + 20, cam.x + VW - 20) : x, { y, lock: 1, dig: dg }); e.f = -s; }); } }
   if (going > 0) going--;
 }

@@ -56,7 +56,7 @@ function mkBoss(k) {
   };
   b.step = () => {
     b.t++; if (b.fl > 0) b.fl--; const h = home();
-    if (b.st === 'in') { if (Q.rise) { b.y -= 1.4; shake = Math.max(shake, 3); if (b.y <= Q.y) { b.y = Q.y; b.st = 'talk'; } } else { b.x -= 1.4; if (!Q.fly && b.t % 26 === 0) { shake = 4; Snd.play('land', 2, .5); } if (b.x <= h) { b.x = h; b.st = 'talk'; } } if (b.t === 12) Snd.play('roar'); if (b.st === 'talk') talk(Q.talk, () => { b.st = 'rest'; b.c = 44; b.act = 1; Snd.music('boss'); }); return; }
+    if (b.st === 'in') { if (Q.rise) { b.y -= 1.4; shake = Math.max(shake, 3); if (b.y <= Q.y) { b.y = Q.y; b.st = 'talk'; } } else { b.x -= 1.4; if (!Q.fly && b.t % 26 === 0) { shake = 4; Snd.play('land', 2, .5); } if (b.x <= h) { b.x = h; b.st = 'talk'; } } if (b.t === 12) Snd.play('roar'); if (b.st === 'talk') talk(Q.talk, () => { b.st = 'rest'; b.c = 44; b.act = 1; Snd.music('boss', 'win'); }); return; }
     if (b.hp <= 0) { b.x += Math.sin(b.t * .9) * 1.2; if (Q.fly) b.y = Math.min(b.y + .3, 150); else b.y += Q.rise ? .5 : .08; return bossDeath(b, 150, stageClear); }
     if (b.st === 'rest') { b.x += clamp(h - b.x, -1.2, 1.2); b.dy += clamp(-b.dy, -1.6, 1.6); if (--b.c <= 0) { const s = Q.seq[b.ph]; b.st = s[b.i++ % s.length]; b.c = -1; } } else if (b.st === 'rage') { if (b.c % 8 === 0) { shake = 6; bub(b.x, b.y - (Q.fly ? 0 : 60), 6, 3); } if (--b.c <= 0) rest(); } else { b.c++; A[b.st](); }
     b.y = Q.y + b.dy + (Q.fly ? b.st === 'swoop' ? 0 : Math.sin(b.t * .035) * 10 : k === 'octo' ? Math.sin(b.t * .06) * 2 : 0);
