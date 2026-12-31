@@ -17,11 +17,12 @@
       <div class="hl">
         <div class="row"><b id="lives"></b><span id="hp"></span></div>
         <div class="row weap"><b id="wname"></b><i id="ammo"></i><b class="nd">手雷</b><i id="nades"></i></div>
+        <div id="mate"></div>
       </div>
       <div class="hr"><div id="score">0</div><div id="combo"></div></div>
       <div id="boss" hidden><span id="bname"></span><div><i id="bbar"></i></div></div>
     </div>
-    <div id="pop"></div><div id="tip"></div>
+    <div id="pop"></div><div id="wait" hidden>等待朋友的連線…</div><div id="tip"></div>
     <div id="talk" hidden><canvas id="face" width="102" height="102"></canvas><div><b id="who"></b><p id="said"></p></div><span class="nx">▼</span></div>
   </div>
   <div id="pad" hidden>
@@ -34,11 +35,17 @@
   <div id="menu" class="ov">
     <div class="diff" id="diff"><button data-d="0">簡單</button><button data-d="1">普通</button><button data-d="2">困難</button></div>
     <p id="dtext"></p>
-    <div class="go"><button id="start" class="big">出擊</button><button id="story">看劇情</button></div>
+    <div class="go"><button id="start" class="big">單人出擊</button><button id="duo" class="big alt">雙人連線</button><button id="story">看劇情</button></div>
     <p class="keys" id="keys">方向鍵／WASD 移動瞄準　<b>J</b> 射擊　<b>K</b> 跳躍（按住噴射）　<b>L</b> 手雷</p>
     <p id="best"></p>
   </div>
   <div id="map" class="ov dim" hidden><h2>選擇海域 <small id="mapd"></small></h2><div id="cells"></div><button id="mback">回主選單</button></div>
+  <div id="cats" class="ov dim" hidden><h2 id="ctitle"></h2><div id="cards"></div><button id="cback">回主選單</button></div>
+  <div id="net" class="ov dim" hidden><h2>雙人連線</h2>
+    <div id="n0"><button id="nmake" class="big">開房間</button><div class="or">或</div><div class="jn"><input id="ncode" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="輸入房號" autocomplete="off" aria-label="房號"><button id="njoin" class="big">加入</button></div></div>
+    <div id="n1" hidden><span>房號</span><b id="nroom"></b><button id="nshare">傳連結給朋友</button></div>
+    <div id="n2" hidden><i class="sp"></i></div>
+    <p id="nmsg" role="status"></p><button id="nback">回主選單</button></div>
   <div id="over" class="ov dim" hidden><h2 id="ot"></h2><div id="obody"></div><div class="bs"><button id="o1" class="big"></button><button id="o2"></button></div></div>
 </div>
 <script src="vendor/zzfx.min.js"></script>
@@ -46,8 +53,10 @@
 <script src="js/sprites.js"></script>
 <script src="js/atlas.js"></script>
 <script src="js/art.js"></script>
+<script src="js/cats.js"></script>
 <script src="js/stages.js"></script>
 <script src="js/world.js"></script>
+<script src="js/net.js"></script>
 <script src="js/game.js"></script>
 <script src="js/foes.js"></script>
 <script src="js/bosses.js"></script>

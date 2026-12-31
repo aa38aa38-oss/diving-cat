@@ -1,7 +1,7 @@
 'use strict';
 /* Gemini 生成的圖。畫布用 2 倍密度，所以圖檔的 2 點 = 遊戲裡的 1 格。缺圖時會自動退回程式畫的舊圖。 */
 const Art = { im: {}, ok: 0 };
-const ART = { cat: 'png', shrimp: 'png', coral0: 'png', coral1: 'png', coral2: 'png', kelp: 'png', barrel: 'png', box: 'png', ledge: 'png', tied: 'png', sci: 'png', items: 'png', catbig: 'png', face0: 'png', face1: 'png', face2: 'png', facedr: 'png', ground: 'png', coralsea: 'jpg', city: 'jpg', palace: 'jpg', groundc: 'png', groundp: 'png', catH: 'png', catS: 'png', catR: 'png', catL: 'png', catE: 'png', food: 'png', foes: 'png', dragon: 'png', hermit: 'png', props: 'png', scene: 'png', fx: 'png', crates: 'png', ending: 'jpg', story0: 'jpg', story1: 'jpg', story2: 'jpg', story3: 'jpg' };
+const ART = { cat: 'png', shrimp: 'png', coral0: 'png', coral1: 'png', coral2: 'png', kelp: 'png', barrel: 'png', box: 'png', ledge: 'png', tied: 'png', sci: 'png', items: 'png', catbig: 'png', face0: 'png', face1: 'png', face2: 'png', facedr: 'png', ground: 'png', coralsea: 'jpg', city: 'jpg', palace: 'jpg', groundc: 'png', groundp: 'png', catH: 'png', catS: 'png', catR: 'png', catL: 'png', catE: 'png', food: 'png', foes: 'png', dragon: 'png', hermit: 'png', props: 'png', scene: 'png', fx: 'png', crates: 'png', story0: 'jpg', story1: 'jpg', heroes: 'png' };
 const getArt = (k, ext) => Art.im[k] ? Promise.resolve(1) : new Promise(r => { const i = new Image(); i.onload = () => { Art.im[k] = i; r(1); }; i.onerror = () => r(0); i.src = `art/${k}.${ext}`; });
 /* 第二到第五關的圖等到要玩時才載入，開場比較快 */
 const START = { 1: { bgIce: 'jpg', grIce: 'png', s2: 'png', veh: 'png' }, 2: { bgTrench: 'jpg', bgLab: 'jpg', grTrench: 'png', grLab: 'png', s3: 'png', veh: 'png' }, 3: { bgCore: 'jpg', grCore: 'png', s4: 'png', veh: 'png' }, 4: { bgRuin: 'jpg', grRuin: 'png', s5: 'png', veh: 'png' } };
@@ -25,12 +25,22 @@ function loadArt(tick) {
 // 從圖集切一格；ax/ay 是腳底位置（圖檔像素）
 function cut(im, x, y, w, h, ax, ay, k = 2, kx) { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, x, y, w, h, 0, 0, w, h); return { c, w: w / k, h: h / k, ax: ax / k, ay: ay / k }; }
 const whole = (k, d = 2) => { const i = Art.im[k]; return cut(i, 0, 0, i.width, i.height, i.width / 2, i.height, d); };
+// 一隻貓的全部動作圖：基本、四種武器、啃魚
+function mkSkin(n) { const A = Art.im, f = (k, m) => Array.from({ length: m }, (_, i) => cut(A[k], i % 4 * 117, (i >> 2) * 102, 117, 102, 58, 98)), q = { cat: f(n, 44), catW: {}, catE: f(n + 'E', 40) }; for (const w of 'HSRL') q.catW[w] = f(n + w, 40); return q; }
+// 載具裡坐的是選到的那隻貓：在原圖上蓋掉頭和圍巾
+const RIDE = { drill: [0, 45], sub: [1, 62], ufoP: [2, 48], tank0: [3, 56], tank1: [4, 56] }, rideC = {};
+function ride(c, k, s) {
+  if (!c || !Art.ok || !RIDE[k]) return s; const id = c + k; if (rideC[id]) return rideC[id]; const [i, x] = RIDE[k], q = document.createElement('canvas'), t = q.getContext('2d'); q.width = s.c.width; q.height = s.c.height; t.drawImage(s.c, 0, 0);
+  t.drawImage(Art.im.heroes, 556 + i % 3 * 74, (c - 1) * 270 + (i / 3 | 0) * 60, 74, 60, x, 0, 74, 60); return rideC[id] = Object.assign({}, s, { c: q });
+}
+// 另外三隻貓：選到才載入動作圖
+function loadCat(c) { if (!c || !Art.ok || S.skin[c]) return Promise.resolve(true); const n = 'c' + c; return Promise.all(['', 'H', 'S', 'R', 'L', 'E'].map(w => getArt(n + w, 'png'))).then(a => { if (!a.every(Boolean)) return false; S.skin[c] = S.skin[c] || mkSkin(n); return true; }); }
 const SHEET = { sci: [60, 76, 30, 75], items: [35, 34, 17, 33] }; // 每格寬、高、腳底 x、腳底 y
 /* 貓：每列一種下半身（站、跑 0~7、跳），每欄一種上半身（平舉、斜上、朝上、丟手雷）；最後一列是蹲、空中朝下、倒地 */
 const POSE = [[18, -24.7], [16, -34], [7, -41.5], [18, -24.7], [19, -18.5], [12, -7]]; // 各瞄準動作的槍口位置
 function applyArt() {
   if (!Art.ok) return; const A = Art.im;
-  S.cat = []; for (let r = 0; r < 11; r++) for (let c = 0; c < 4; c++) S.cat.push(cut(A.cat, c * 117, r * 102, 117, 102, 58, 98));
+  S.skin = [mkSkin('cat')]; S.cat = S.skin[0].cat;
   const sh = r => { const f = Array.from({ length: 8 }, (_, i) => cut(A.shrimp, i * 92, r * 81, 92, 81, 47, 80)); return { walk: f.slice(0, 4), aim: f[4], thr: f[5], up: f[5], scare: f[6], hurt: f[7] }; };
   S.shrimp = sh(0); S.gunner = sh(1); S.elite = sh(2);
   S.reef = [whole('coral0'), whole('coral1'), whole('coral2')]; S.kelp = whole('kelp'); S.ledge = whole('ledge'); S.barrel = whole('barrel'); S.box = whole('box');
@@ -39,8 +49,7 @@ function applyArt() {
   const q = SHEET.sci, s = i => cut(A.sci, i * q[0], 0, q[0], q[1], q[2], q[3]); S.pow.free = [s(0), s(1)]; S.pow.salute = s(2); S.pow.cheer = s(3);
   const u = SHEET.items, v = i => cut(A.items, i * u[0], 0, u[0], u[1], u[2], u[3]); S.can = v(0); const coin = v(1); S.coin = [1, .7, .2, .7].map(k => { const c = document.createElement('canvas'); c.width = coin.c.width; c.height = coin.c.height; const w = c.width * k; c.getContext('2d').drawImage(coin.c, (c.width - w) / 2, 0, w, c.height); return Object.assign({}, coin, { c }); }); S.pearl = [v(2), v(2)]; for (const k of [...S.coin, ...S.pearl]) k.ay = k.h / 2 + 2;
   const F = n => AT('foes', n), H = n => AT('hermit', n), Q = n => AT('props', n), Z = n => AT('scene', n);
-  S.catW = {}; for (const w of 'HSRL') S.catW[w] = Array.from({ length: 40 }, (_, i) => cut(A['cat' + w], i % 4 * 117, (i >> 2) * 102, 117, 102, 58, 98));
-  S.catE = Array.from({ length: 40 }, (_, i) => cut(A.catE, i % 4 * 117, (i >> 2) * 102, 117, 102, 58, 98)); S.food = [0, 1, 2].map(i => AT('food', 'f' + i)); S.bone = AT('food', 'bone');
+  S.bigs = [S.catBig]; S.ports = [S.catPort]; for (let i = 0; i < 3; i++) { const y = i * 270; S.bigs[i + 1] = cut(A.heroes, 306, y, 250, 269, 125, 269); S.ports[i + 1] = [0, 1, 2].map(k => cut(A.heroes, k * 102, y, 102, 102, 51, 51, 1)); } S.food = [0, 1, 2].map(i => AT('food', 'f' + i)); S.bone = AT('food', 'bone');
   // 敵人
   const c0 = F('crab0'), c1 = F('crab1'), G0 = F('crabG'), G1 = F('crabG1'); S.crab = { walk: [c0, c1, c0, c1], guard: [G0, G1, G0, G1], atk: F('crabA') };
   S.puff = [F('puff0'), F('puff1'), F('puff2')]; const j = F('jelly0'); S.jelly = [j, F('jelly1'), j, F('jelly2')]; S.jellyZ = F('jellyZ');

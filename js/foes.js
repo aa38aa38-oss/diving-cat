@@ -56,7 +56,7 @@ const FOE = {
   ufo(e, dx, ad, dy, live) { // 小飛碟：飛到頭頂，先亮一道細光再轟下來
     e.wind = 0; e.f = sgn(dx); if (e.st === 'go') { e.vx = clamp(e.vx + sgn(dx + P.vx * 20) * .06, -1.5, 1.5) * (ad < 12 ? .85 : 1); e.x += e.vx; back(e); e.y = e.y0 + Math.sin(e.t * .05) * 5; if (--e.c <= 0 && ad < 20 && live && fireOK()) { e.st = 'aim'; e.c = 38 * slow(); Snd.play('alert', .6, 1.8); } }
     else if (e.st === 'aim') { e.wind = 1; if (--e.c <= 0) { e.st = 'beam'; e.c = 26; Snd.play('laser', 1.2, .7); } }
-    else { e.wind = 1; if (live && ad < 13 + (P.tank ? 14 : 0) && P.y > e.y) hurtP(1, sgn(dx)); if (--e.c <= 0) { e.st = 'go'; e.c = rnd(70, 120) * slow(); } }
+    else { e.wind = 1; each(() => { if (!P.dead && Math.abs(P.x - e.x) < 13 + (P.tank ? 14 : 0) && P.y > e.y) hurtP(1, sgn(P.x - e.x)); }); if (--e.c <= 0) { e.st = 'go'; e.c = rnd(70, 120) * slow(); } }
   },
   mut(e, dx, ad, dy, live) { // 變種魚人：衝過來撲人
     e.wind = 0; e.hot = e.st === 'leap'; if (e.hr > 5) { e.vx = 0; phys(e, .15); return; }
@@ -88,7 +88,9 @@ const VEH = {
   drill: { n: '鑽地戰車', pop: '鑽地戰車！', hp: 9, pw: 26, ph: 44, tip: ['<b>J</b> 機砲　<b>L</b> 鑽頭衝刺　<b>下＋K</b> 離開', '<b>射擊</b>機砲，<b>手雷</b>鑽頭衝刺，<b>下＋跳躍</b>離開'] },
   ufoP: { n: '飛碟', pop: '搶到飛碟！', hp: 7, fly: 1, pw: 26, ph: 34, sp: 2.5, tip: ['<b>方向鍵</b>八方向飛行　<b>J</b> 雷射　<b>L</b> 向下光束　<b>下＋K</b> 離開', '<b>搖桿</b>八方向飛行，<b>手雷</b>向下光束，<b>下＋跳躍</b>離開'] },
 };
-function spawnV(k, x) { const v = VEH[k]; if (P.tank || TK && inView(TK.x, 0)) return; TK = { k, x, y: v.fly ? gy(x) - 26 : gy(x), vx: 0, vy: 0, hp: v.hp, max: v.hp, gnd: 1, cd: 0, t: 0, ram: 0, ray: 0 }; }
+// 雙人時一人一台
+function spawnV(k, x) { each(i => { spawnV1(k, i ? (gy(x - 58) > 260 ? x + 58 : x - 58) : x); }); }
+function spawnV1(k, x) { const v = VEH[k]; if (P.tank || TK && inView(TK.x, 0)) return; TK = { k, x, y: v.fly ? gy(x) - 26 : gy(x), vx: 0, vy: 0, hp: v.hp, max: v.hp, gnd: 1, cd: 0, t: 0, ram: 0, ray: 0 }; }
 // 自動微調準頭：前方扇形內最近的敵人
 function autoAim(x, y, f, lim = .6) { let a = 0, bd = 260; for (const e of targets()) { if (e.prop) continue; const dx = (e.x - x) * f, dy = e.y - e.h / 2 - y; if (dx < 8) continue; const q = Math.atan2(dy, dx), d = Math.hypot(dx, dy); if (Math.abs(q) < lim && d < bd) { bd = d; a = q; } } return a; }
 function flyStep(dir) { // 潛水艇和飛碟：自由航行
@@ -108,7 +110,7 @@ function drillStep() { // 鑽頭衝刺：撞開一切，衝刺時不會受傷
 // 走路碰到浮著的潛水艇、飛碟就上船；剛離開時要先走遠一點
 function parkStep() { const t = TK, v = VEH[t.k]; if (!v.fly) return; const pit = gy(t.x) > 260, to = (pit ? 200 : gy(t.x)) - 26; t.t++; t.y += clamp(to - t.y, -1, 1); if (t.away && Math.hypot(P.x - t.x, P.y - 16 - t.y) > 62) t.away = 0; if (!P.dead && !t.away && !P.nt && Math.abs(P.x - t.x) < 32 && P.y > t.y - 26 && P.y < t.y + 40) enterTank(); }
 function drawV(x, full) {
-  const t = TK, v = VEH[t.k], f = full ? P.f : 1, w = s => t.fl > 0 ? tinted(s, '#fff', .7) : s, s = w(S.v[t.k][full ? 0 : 1]), y = t.y + (v.fly ? Math.sin(T * .07) * 1.5 : full && Math.abs(t.vx) > .3 && T & 4 ? -1 : 0);
+  const t = TK, v = VEH[t.k], f = full ? P.f : 1, w = s => t.fl > 0 ? tinted(s, '#fff', .7) : s, s = w(full ? ride(P.cat, t.k, S.v[t.k][0]) : S.v[t.k][1]), y = t.y + (v.fly ? Math.sin(T * .07) * 1.5 : full && Math.abs(t.vx) > .3 && T & 4 ? -1 : 0);
   if (t.ray > 0) { const G = Math.min(VH + 40, gy(t.x)), r = 1 - Math.abs(t.ray - 17) / 60; for (const [c, W] of [['#1ca060', 30], ['#7affc0', 20], ['#fff', 9]]) { g.fillStyle = c; g.fillRect(x - W * r / 2 + rnd(-1, 1), y + 12, W * r, G - y - 12); } }
   spr(g, s, x + (t.ram > 0 ? rnd(-1, 1) : 0), y, f < 0, t.rot && full ? t.rot : 0); if (t.ram > 0) { g.strokeStyle = '#ffe0a0'; for (let i = 0; i < 4; i++) { const a = T * .9 + i * 1.6; g.beginPath(); g.moveTo(x + f * 28, t.y - 26 + Math.sin(a) * 15); g.lineTo(x + f * 58, t.y - 26 + Math.sin(a) * 4); g.stroke(); } }
   if (full && P.mz) { const a = P.sa || P.ang || 0; spr(g, S.muz[3 - P.mz], t.k === 'drill' ? x + f * 30 : x + f * (t.k === 'sub' ? 46 : 34), t.k === 'drill' ? t.y - 44 : y + (t.k === 'sub' ? 6 : 14), f < 0, f * a); }
